@@ -23,6 +23,10 @@ import com.unes.projecttracker.data.local.AppDatabase
 import com.unes.projecttracker.data.repository.CategoryRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
+import com.unes.projecttracker.ui.category.CategoriesScreen
+import com.unes.projecttracker.ui.category.CategoriesViewModel
+import com.unes.projecttracker.ui.category.CategoryDetailScreen
+import com.unes.projecttracker.ui.category.CategoryDetailViewModel
 import com.unes.projecttracker.ui.project.DeleteProjectDialog
 import com.unes.projecttracker.ui.project.ProjectDetailScreen
 import com.unes.projecttracker.ui.project.ProjectDetailViewModel
@@ -33,7 +37,10 @@ import com.unes.projecttracker.ui.project.ProjectViewModel
 object Screen {
     const val ProjectList = "project_list"
     const val ProjectDetail = "project_detail/{projectId}"
+    const val Categories = "categories"
+    const val CategoryDetail = "categories/{categoryId}"
     fun projectDetail(projectId: String) = "project_detail/$projectId"
+    fun categoryDetail(categoryId: String) = "categories/$categoryId"
 }
 
 @Composable
@@ -85,6 +92,9 @@ fun AppNavigation(
                 },
                 onDeleteProjectClick = { project ->
                     viewModel.requestDeleteProject(project)
+                },
+                onNavigateToCategories = {
+                    navController.navigate(Screen.Categories)
                 }
             )
         }
@@ -132,6 +142,67 @@ fun AppNavigation(
                 onCategorySelected = { category -> detailViewModel.onCategorySelected(category) },
                 onNoteChanged = { note -> detailViewModel.onNoteChanged(note) },
                 onUndoDelete = { detailViewModel.undoDeleteExpense() },
+                onSnackbarDismissed = { detailViewModel.clearSnackbarMessage() },
+                onNavigateToCategories = {
+                    navController.navigate(Screen.Categories)
+                }
+            )
+        }
+
+        composable(Screen.Categories) {
+            val context = LocalContext.current
+            val database = remember { AppDatabase.getDatabase(context) }
+            val categoriesViewModel: CategoriesViewModel = viewModel(
+                factory = CategoriesViewModel.Factory(CategoryRepository(database.categoryDao()))
+            )
+            val categoriesUiState by categoriesViewModel.uiState.collectAsStateWithLifecycle()
+
+            CategoriesScreen(
+                uiState = categoriesUiState,
+                onBackClick = { navController.popBackStack() },
+                onToggleShowArchived = { categoriesViewModel.toggleShowArchived(it) },
+                onCreateCategoryClick = { categoriesViewModel.openCreateDialog() },
+                onEditCategoryClick = { categoriesViewModel.openEditDialog(it) },
+                onCategoryClick = { category ->
+                    navController.navigate(Screen.categoryDetail(category.id))
+                },
+                onArchiveCategoryClick = { categoriesViewModel.requestArchiveCategory(it) },
+                onRestoreCategoryClick = { categoriesViewModel.restoreCategory(it) },
+                onDismissDialog = { categoriesViewModel.closeDialog() },
+                onSaveCategory = { id, name, icon, color -> categoriesViewModel.saveCategory(id, name, icon, color) },
+                onNameChanged = { categoriesViewModel.clearNameValidationError() },
+                onCancelArchive = { categoriesViewModel.cancelArchiveCategory() },
+                onConfirmArchive = { categoriesViewModel.confirmArchiveCategory() },
+                onSnackbarDismissed = { categoriesViewModel.clearSnackbarMessage() }
+            )
+        }
+
+        composable(
+            route = Screen.CategoryDetail,
+            arguments = listOf(navArgument("categoryId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
+            val context = LocalContext.current
+            val database = remember { AppDatabase.getDatabase(context) }
+            val detailViewModel: CategoryDetailViewModel = viewModel(
+                key = categoryId,
+                factory = CategoryDetailViewModel.Factory(categoryId, CategoryRepository(database.categoryDao()))
+            )
+            val detailUiState by detailViewModel.uiState.collectAsStateWithLifecycle()
+
+            CategoryDetailScreen(
+                uiState = detailUiState,
+                onBackClick = { navController.popBackStack() },
+                onToggleShowArchived = { detailViewModel.toggleShowArchived(it) },
+                onCreateSubcategoryClick = { detailViewModel.openCreateDialog() },
+                onEditSubcategoryClick = { detailViewModel.openEditDialog(it) },
+                onArchiveSubcategoryClick = { detailViewModel.requestArchiveSubcategory(it) },
+                onRestoreSubcategoryClick = { detailViewModel.restoreSubcategory(it) },
+                onDismissDialog = { detailViewModel.closeDialog() },
+                onSaveSubcategory = { id, name, icon, color -> detailViewModel.saveSubcategory(id, name, icon, color) },
+                onNameChanged = { detailViewModel.clearNameValidationError() },
+                onCancelArchive = { detailViewModel.cancelArchiveSubcategory() },
+                onConfirmArchive = { detailViewModel.confirmArchiveSubcategory() },
                 onSnackbarDismissed = { detailViewModel.clearSnackbarMessage() }
             )
         }
