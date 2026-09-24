@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: ProjectViewModel by viewModels {
         val database = AppDatabase.getDatabase(applicationContext)
         val repository = ProjectRepository(database.projectDao())
-        ProjectViewModel.Factory(repository)
+        ProjectViewModel.Factory(repository, database.expenseDao())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

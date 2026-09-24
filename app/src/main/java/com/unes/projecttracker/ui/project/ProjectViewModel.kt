@@ -3,8 +3,10 @@ package com.unes.projecttracker.ui.project
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.model.Project
 import com.unes.projecttracker.data.repository.ProjectRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,11 +14,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class ProjectViewModel(
-    private val repository: ProjectRepository
+    private val repository: ProjectRepository,
+    private val expenseDao: ExpenseDao
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProjectUiState())
     val uiState: StateFlow<ProjectUiState> = _uiState.asStateFlow()
+
+    private val totalJobs = mutableMapOf<String, Job>()
 
     init {
         viewModelScope.launch {
@@ -26,6 +31,31 @@ class ProjectViewModel(
                         isLoading = false,
                         projects = projectsList
                     )
+                }
+
+                val currentProjectIds = projectsList.map { it.id }.toSet()
+                val iterator = totalJobs.iterator()
+                while (iterator.hasNext()) {
+                    val entry = iterator.next()
+                    if (!currentProjectIds.contains(entry.key)) {
+                        entry.value.cancel()
+                        iterator.remove()
+                    }
+                }
+
+                for (project in projectsList) {
+                    if (!totalJobs.containsKey(project.id)) {
+                        totalJobs[project.id] = viewModelScope.launch {
+                            expenseDao.getTotalSpentForProject(project.id).collect { total ->
+                                val spent = total ?: 0L
+                                _uiState.update { state ->
+                                    state.copy(
+                                        projectTotals = state.projectTotals + (project.id to spent)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -89,7 +119,14 @@ class ProjectViewModel(
         val project = _uiState.value.projectToDelete ?: return
         viewModelScope.launch {
             repository.deleteProject(project.id)
-            _uiState.update { it.copy(projectToDelete = null) }
+            totalJobs[project.id]?.cancel()
+            totalJobs.remove(project.id)
+            _uiState.update {
+                it.copy(
+                    projectToDelete = null,
+                    projectTotals = it.projectTotals - project.id
+                )
+            }
         }
     }
 
@@ -137,11 +174,14 @@ class ProjectViewModel(
         }
     }
 
-    class Factory(private val repository: ProjectRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: ProjectRepository,
+        private val expenseDao: ExpenseDao
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(ProjectViewModel::class.java)) {
-                return ProjectViewModel(repository) as T
+                return ProjectViewModel(repository, expenseDao) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

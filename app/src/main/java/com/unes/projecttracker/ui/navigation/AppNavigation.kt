@@ -11,14 +11,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.unes.projecttracker.data.local.AppDatabase
+import com.unes.projecttracker.data.repository.CategoryRepository
+import com.unes.projecttracker.data.repository.ExpenseRepository
+import com.unes.projecttracker.data.repository.ProjectRepository
 import com.unes.projecttracker.ui.project.DeleteProjectDialog
 import com.unes.projecttracker.ui.project.ProjectDetailScreen
+import com.unes.projecttracker.ui.project.ProjectDetailViewModel
 import com.unes.projecttracker.ui.project.ProjectFormDialog
 import com.unes.projecttracker.ui.project.ProjectListScreen
 import com.unes.projecttracker.ui.project.ProjectViewModel
@@ -89,10 +96,23 @@ fun AppNavigation(
             )
         ) { backStackEntry ->
             val projectId = backStackEntry.arguments?.getString("projectId") ?: ""
-            val selectedProject = uiState.projects.find { it.id == projectId }
+            val context = LocalContext.current
+            val database = remember { AppDatabase.getDatabase(context) }
+
+            val detailViewModel: ProjectDetailViewModel = viewModel(
+                key = projectId,
+                factory = ProjectDetailViewModel.Factory(
+                    projectId = projectId,
+                    projectRepository = ProjectRepository(database.projectDao()),
+                    expenseRepository = ExpenseRepository(database.expenseDao()),
+                    categoryRepository = CategoryRepository(database.categoryDao()),
+                    expenseDao = database.expenseDao()
+                )
+            )
+            val detailUiState by detailViewModel.uiState.collectAsStateWithLifecycle()
 
             ProjectDetailScreen(
-                project = selectedProject,
+                uiState = detailUiState,
                 onBackClick = {
                     if (navController.previousBackStackEntry != null) {
                         navController.popBackStack()
@@ -101,7 +121,18 @@ fun AppNavigation(
                             popUpTo(Screen.ProjectList) { inclusive = true }
                         }
                     }
-                }
+                },
+                onAddExpenseClick = { detailViewModel.openAddExpenseDialog() },
+                onEditExpenseClick = { expense -> detailViewModel.openEditExpenseDialog(expense) },
+                onDeleteExpenseClick = { expense -> detailViewModel.deleteExpense(expense) },
+                onDismissExpenseDialog = { detailViewModel.closeAddEditExpenseDialog() },
+                onSaveExpense = { detailViewModel.saveExpense() },
+                onAmountChanged = { amount -> detailViewModel.onAmountChanged(amount) },
+                onDateChanged = { epochDay -> detailViewModel.onDateChanged(epochDay) },
+                onCategorySelected = { category -> detailViewModel.onCategorySelected(category) },
+                onNoteChanged = { note -> detailViewModel.onNoteChanged(note) },
+                onUndoDelete = { detailViewModel.undoDeleteExpense() },
+                onSnackbarDismissed = { detailViewModel.clearSnackbarMessage() }
             )
         }
     }

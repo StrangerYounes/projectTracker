@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.unes.projecttracker.data.model.Project
 import com.unes.projecttracker.ui.util.CurrencyUtils
+import com.unes.projecttracker.ui.util.MoneyUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,8 +102,10 @@ fun ProjectListScreen(
                             items = uiState.projects,
                             key = { it.id }
                         ) { project ->
+                            val totalSpent = uiState.projectTotals[project.id] ?: 0L
                             ProjectItemCard(
                                 project = project,
+                                totalSpent = totalSpent,
                                 onClick = { onProjectClick(project.id) },
                                 onEditClick = { onEditProjectClick(project) },
                                 onDeleteClick = { onDeleteProjectClick(project) }
@@ -118,6 +121,7 @@ fun ProjectListScreen(
 @Composable
 fun ProjectItemCard(
     project: Project,
+    totalSpent: Long,
     onClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -158,15 +162,26 @@ fun ProjectItemCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Surface(
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.extraSmall,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        Text(
+                            text = "${project.currency} (${CurrencyUtils.getCurrencySymbol(project.currency)})",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
                     Text(
-                        text = "${project.currency} (${CurrencyUtils.getCurrencySymbol(project.currency)})",
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        text = "Spent: ${MoneyUtils.formatAmount(totalSpent, project.currency)}",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }

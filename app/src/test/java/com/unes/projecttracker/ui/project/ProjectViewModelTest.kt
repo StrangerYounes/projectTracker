@@ -1,9 +1,14 @@
 package com.unes.projecttracker.ui.project
 
+import com.unes.projecttracker.data.local.ExpenseDao
+import com.unes.projecttracker.data.local.ExpenseEntity
 import com.unes.projecttracker.data.repository.FakeProjectDao
 import com.unes.projecttracker.data.repository.ProjectRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -17,20 +22,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+class FakeExpenseDao : ExpenseDao {
+    private val totalsMap = mutableMapOf<String, MutableStateFlow<Long?>>()
+
+    override fun getExpensesForProject(projectId: String): Flow<List<ExpenseEntity>> = flowOf(emptyList())
+
+    override fun getExpenseById(id: String): Flow<ExpenseEntity?> = flowOf(null)
+
+    override suspend fun getExpenseByIdDirect(id: String): ExpenseEntity? = null
+
+    override suspend fun insertExpense(expense: ExpenseEntity) {}
+
+    override suspend fun updateExpense(expense: ExpenseEntity) {}
+
+    override suspend fun deleteExpense(expense: ExpenseEntity) {}
+
+    override suspend fun deleteExpenseById(id: String) {}
+
+    override fun getTotalSpentForProject(projectId: String): Flow<Long?> {
+        return totalsMap.getOrPut(projectId) { MutableStateFlow(0L) }
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProjectViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
-    private lateinit var fakeDao: FakeProjectDao
+    private lateinit var fakeProjectDao: FakeProjectDao
+    private lateinit var fakeExpenseDao: FakeExpenseDao
     private lateinit var repository: ProjectRepository
     private lateinit var viewModel: ProjectViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        fakeDao = FakeProjectDao()
-        repository = ProjectRepository(fakeDao)
-        viewModel = ProjectViewModel(repository)
+        fakeProjectDao = FakeProjectDao()
+        fakeExpenseDao = FakeExpenseDao()
+        repository = ProjectRepository(fakeProjectDao)
+        viewModel = ProjectViewModel(repository, fakeExpenseDao)
     }
 
     @After
