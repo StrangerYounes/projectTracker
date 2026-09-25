@@ -15,10 +15,15 @@ object MoneyUtils {
     fun parseAmountToMinorUnits(input: String, currencyCode: String): Long? {
         val trimmed = input.trim()
         if (trimmed.isEmpty()) return null
+        val normalized = if (!trimmed.contains('.') && trimmed.count { it == ',' } == 1) {
+            trimmed.replace(',', '.')
+        } else {
+            trimmed
+        }
         return try {
             val currency = Currency.getInstance(currencyCode.uppercase())
             val fractionDigits = currency.defaultFractionDigits.coerceAtLeast(0)
-            val bigDecimal = BigDecimal(trimmed)
+            val bigDecimal = BigDecimal(normalized)
             val scaled = bigDecimal.movePointRight(fractionDigits)
             scaled.setScale(0, RoundingMode.HALF_UP).longValueExact()
         } catch (e: Exception) {

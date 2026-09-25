@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
@@ -291,41 +289,39 @@ fun ProjectItemCard(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onEditClick) {
+            Box {
+                IconButton(onClick = { showCardMenu = true }) {
                     Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit ${project.name}",
-                        tint = MaterialTheme.colorScheme.primary
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Project options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete ${project.name}",
-                        tint = MaterialTheme.colorScheme.error
+                DropdownMenu(
+                    expanded = showCardMenu,
+                    onDismissRequest = { showCardMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Edit") },
+                        onClick = {
+                            showCardMenu = false
+                            onEditClick()
+                        }
                     )
-                }
-                Box {
-                    IconButton(onClick = { showCardMenu = true }) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Project options",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showCardMenu,
-                        onDismissRequest = { showCardMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Export Project") },
-                            onClick = {
-                                showCardMenu = false
-                                onExportClick()
-                            }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text("Export Project") },
+                        onClick = {
+                            showCardMenu = false
+                            onExportClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        onClick = {
+                            showCardMenu = false
+                            onDeleteClick()
+                        }
+                    )
                 }
             }
         }
