@@ -1,5 +1,7 @@
 package com.unes.projecttracker.ui.project
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,17 +11,20 @@ import com.unes.projecttracker.data.model.Expense
 import com.unes.projecttracker.data.model.Project
 import com.unes.projecttracker.data.model.Subcategory
 import com.unes.projecttracker.data.model.toEntity
+import com.unes.projecttracker.data.repository.BackupRepository
 import com.unes.projecttracker.data.repository.CategoryRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
 import com.unes.projecttracker.ui.util.DateUtils
 import com.unes.projecttracker.ui.util.MoneyUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.Currency
 
@@ -47,7 +52,8 @@ class ProjectDetailViewModel(
     private val projectRepository: ProjectRepository,
     private val expenseRepository: ExpenseRepository,
     private val categoryRepository: CategoryRepository,
-    private val expenseDao: ExpenseDao
+    private val expenseDao: ExpenseDao,
+    private val backupRepository: BackupRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProjectDetailUiState())
@@ -278,6 +284,22 @@ class ProjectDetailViewModel(
         }
     }
 
+    fun exportProject(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val jsonString = backupRepository.exportProjectJson(projectId)
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                        outputStream.write(jsonString.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("Could not open output stream")
+                }
+                _uiState.update { it.copy(snackbarMessage = "Project exported successfully") }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(snackbarMessage = "Export failed: ${e.localizedMessage ?: "Unknown error"}") }
+            }
+        }
+    }
+
     fun clearSnackbarMessage() {
         _uiState.update {
             it.copy(snackbarMessage = null)
@@ -289,7 +311,8 @@ class ProjectDetailViewModel(
         private val projectRepository: ProjectRepository,
         private val expenseRepository: ExpenseRepository,
         private val categoryRepository: CategoryRepository,
-        private val expenseDao: ExpenseDao
+        private val expenseDao: ExpenseDao,
+        private val backupRepository: BackupRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -299,7 +322,8 @@ class ProjectDetailViewModel(
                     projectRepository,
                     expenseRepository,
                     categoryRepository,
-                    expenseDao
+                    expenseDao,
+                    backupRepository
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

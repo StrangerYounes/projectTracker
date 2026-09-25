@@ -2,6 +2,8 @@ package com.unes.projecttracker.ui.project
 
 import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.local.ExpenseEntity
+import com.unes.projecttracker.data.repository.BackupRepository
+import com.unes.projecttracker.data.repository.FakeCategoryDao
 import com.unes.projecttracker.data.repository.FakeProjectDao
 import com.unes.projecttracker.data.repository.ProjectRepository
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,10 @@ class FakeExpenseDao : ExpenseDao {
 
     override suspend fun getExpenseByIdDirect(id: String): ExpenseEntity? = null
 
+    override suspend fun getExpensesForProjectDirect(projectId: String): List<ExpenseEntity> = emptyList()
+
+    override suspend fun getAllExpensesDirect(): List<ExpenseEntity> = emptyList()
+
     override suspend fun insertExpense(expense: ExpenseEntity) {}
 
     override suspend fun updateExpense(expense: ExpenseEntity) {}
@@ -49,17 +55,21 @@ class ProjectViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var fakeProjectDao: FakeProjectDao
+    private lateinit var fakeCategoryDao: FakeCategoryDao
     private lateinit var fakeExpenseDao: FakeExpenseDao
     private lateinit var repository: ProjectRepository
+    private lateinit var backupRepository: BackupRepository
     private lateinit var viewModel: ProjectViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         fakeProjectDao = FakeProjectDao()
+        fakeCategoryDao = FakeCategoryDao()
         fakeExpenseDao = FakeExpenseDao()
         repository = ProjectRepository(fakeProjectDao)
-        viewModel = ProjectViewModel(repository, fakeExpenseDao)
+        backupRepository = BackupRepository(fakeProjectDao, fakeCategoryDao, fakeExpenseDao)
+        viewModel = ProjectViewModel(repository, fakeExpenseDao, backupRepository)
     }
 
     @After

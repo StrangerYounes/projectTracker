@@ -2,6 +2,7 @@ package com.unes.projecttracker.ui.project
 
 import com.unes.projecttracker.data.local.ProjectEntity
 import com.unes.projecttracker.data.model.Expense
+import com.unes.projecttracker.data.repository.BackupRepository
 import com.unes.projecttracker.data.repository.CategoryRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.FakeCategoryDao
@@ -28,6 +29,7 @@ class ProjectDetailViewModelTest {
     private lateinit var categoryRepository: CategoryRepository
     private lateinit var projectRepository: ProjectRepository
     private lateinit var expenseRepository: ExpenseRepository
+    private lateinit var backupRepository: BackupRepository
     private lateinit var viewModel: ProjectDetailViewModel
 
     private val projectId = "project-1"
@@ -42,6 +44,7 @@ class ProjectDetailViewModelTest {
         categoryRepository = CategoryRepository(fakeCategoryDao)
         projectRepository = ProjectRepository(fakeProjectDao)
         expenseRepository = ExpenseRepository(fakeExpenseDao)
+        backupRepository = BackupRepository(fakeProjectDao, fakeCategoryDao, fakeExpenseDao)
 
         // Seed project
         fakeProjectDao.insertProject(
@@ -60,7 +63,8 @@ class ProjectDetailViewModelTest {
             projectRepository = projectRepository,
             expenseRepository = expenseRepository,
             categoryRepository = categoryRepository,
-            expenseDao = fakeExpenseDao
+            expenseDao = fakeExpenseDao,
+            backupRepository = backupRepository
         )
         testDispatcher.scheduler.advanceUntilIdle()
     }

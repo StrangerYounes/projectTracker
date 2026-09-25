@@ -52,6 +52,17 @@ class FakeCategoryDao : CategoryDao {
         list.find { it.id == id }
     }
 
+    override suspend fun getCategoryByIdDirect(id: String): CategoryEntity? = categoriesMap[id]
+
+    override suspend fun getSubcategoryByIdDirect(id: String): SubcategoryEntity? = subcategoriesMap[id]
+
+    override suspend fun getAllCategoriesDirect(): List<CategoryEntity> = categoriesMap.values.toList()
+
+    override suspend fun getAllSubcategoriesDirect(): List<SubcategoryEntity> = subcategoriesMap.values.toList()
+
+    override suspend fun getSubcategoriesForCategoryDirect(categoryId: String): List<SubcategoryEntity> =
+        subcategoriesMap.values.filter { it.categoryId == categoryId }
+
     override suspend fun insertCategory(category: CategoryEntity) {
         categoriesMap[category.id] = category
         emit()

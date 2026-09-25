@@ -29,8 +29,23 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id")
     fun getCategoryById(id: String): Flow<CategoryEntity?>
 
+    @Query("SELECT * FROM categories WHERE id = :id")
+    suspend fun getCategoryByIdDirect(id: String): CategoryEntity?
+
     @Query("SELECT * FROM subcategories WHERE id = :id")
     fun getSubcategoryById(id: String): Flow<SubcategoryEntity?>
+
+    @Query("SELECT * FROM subcategories WHERE id = :id")
+    suspend fun getSubcategoryByIdDirect(id: String): SubcategoryEntity?
+
+    @Query("SELECT * FROM categories ORDER BY name ASC")
+    suspend fun getAllCategoriesDirect(): List<CategoryEntity>
+
+    @Query("SELECT * FROM subcategories ORDER BY name ASC")
+    suspend fun getAllSubcategoriesDirect(): List<SubcategoryEntity>
+
+    @Query("SELECT * FROM subcategories WHERE categoryId = :categoryId ORDER BY name ASC")
+    suspend fun getSubcategoriesForCategoryDirect(categoryId: String): List<SubcategoryEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCategory(category: CategoryEntity)

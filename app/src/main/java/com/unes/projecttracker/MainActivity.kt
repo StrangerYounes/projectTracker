@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.unes.projecttracker.data.local.AppDatabase
+import com.unes.projecttracker.data.repository.BackupRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
 import com.unes.projecttracker.ui.navigation.AppNavigation
 import com.unes.projecttracker.ui.project.ProjectViewModel
@@ -16,7 +17,8 @@ class MainActivity : ComponentActivity() {
     private val viewModel: ProjectViewModel by viewModels {
         val database = AppDatabase.getDatabase(applicationContext)
         val repository = ProjectRepository(database.projectDao())
-        ProjectViewModel.Factory(repository, database.expenseDao())
+        val backupRepository = BackupRepository(database.projectDao(), database.categoryDao(), database.expenseDao())
+        ProjectViewModel.Factory(repository, database.expenseDao(), backupRepository)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

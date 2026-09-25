@@ -19,6 +19,12 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE id = :id")
     suspend fun getExpenseByIdDirect(id: String): ExpenseEntity?
 
+    @Query("SELECT * FROM expenses WHERE projectId = :projectId ORDER BY expenseDate DESC")
+    suspend fun getExpensesForProjectDirect(projectId: String): List<ExpenseEntity>
+
+    @Query("SELECT * FROM expenses ORDER BY expenseDate DESC")
+    suspend fun getAllExpensesDirect(): List<ExpenseEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExpense(expense: ExpenseEntity)
 

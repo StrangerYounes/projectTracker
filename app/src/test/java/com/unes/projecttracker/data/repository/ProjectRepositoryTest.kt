@@ -28,6 +28,8 @@ class FakeProjectDao : ProjectDao {
 
     override suspend fun getProjectByIdDirect(id: String): ProjectEntity? = projectsMap[id]
 
+    override suspend fun getAllProjectsDirect(): List<ProjectEntity> = projectsMap.values.toList()
+
     override suspend fun insertProject(project: ProjectEntity) {
         projectsMap[project.id] = project
         emit()

@@ -9,5 +9,6 @@ data class ProjectUiState(
     val isCreateDialogOpen: Boolean = false,
     val projectToEdit: Project? = null,
     val projectToDelete: Project? = null,
-    val nameValidationError: String? = null
+    val nameValidationError: String? = null,
+    val snackbarMessage: String? = null
 )

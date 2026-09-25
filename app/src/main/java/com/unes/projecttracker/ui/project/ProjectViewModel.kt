@@ -1,21 +1,27 @@
 package com.unes.projecttracker.ui.project
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.model.Project
+import com.unes.projecttracker.data.repository.BackupRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ProjectViewModel(
     private val repository: ProjectRepository,
-    private val expenseDao: ExpenseDao
+    private val expenseDao: ExpenseDao,
+    private val backupRepository: BackupRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProjectUiState())
@@ -174,14 +180,53 @@ class ProjectViewModel(
         }
     }
 
+    fun exportAll(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val jsonString = backupRepository.exportAllProjectsJson()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                        outputStream.write(jsonString.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("Could not open output stream")
+                }
+                _uiState.update { it.copy(snackbarMessage = "All projects exported successfully") }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(snackbarMessage = "Export failed: ${e.localizedMessage ?: "Unknown error"}") }
+            }
+        }
+    }
+
+    fun exportProject(context: Context, projectId: String, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val jsonString = backupRepository.exportProjectJson(projectId)
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                        outputStream.write(jsonString.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("Could not open output stream")
+                }
+                _uiState.update { it.copy(snackbarMessage = "Project exported successfully") }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(snackbarMessage = "Export failed: ${e.localizedMessage ?: "Unknown error"}") }
+            }
+        }
+    }
+
+    fun clearSnackbarMessage() {
+        _uiState.update {
+            it.copy(snackbarMessage = null)
+        }
+    }
+
     class Factory(
         private val repository: ProjectRepository,
-        private val expenseDao: ExpenseDao
+        private val expenseDao: ExpenseDao,
+        private val backupRepository: BackupRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(ProjectViewModel::class.java)) {
-                return ProjectViewModel(repository, expenseDao) as T
+                return ProjectViewModel(repository, expenseDao, backupRepository) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

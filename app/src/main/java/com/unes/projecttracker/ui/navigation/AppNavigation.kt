@@ -20,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.unes.projecttracker.data.local.AppDatabase
+import com.unes.projecttracker.data.repository.BackupRepository
 import com.unes.projecttracker.data.repository.CategoryRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
@@ -49,6 +50,7 @@ fun AppNavigation(
 ) {
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     var hasEvaluatedInitialDestination by remember { mutableStateOf(false) }
 
@@ -93,8 +95,17 @@ fun AppNavigation(
                 onDeleteProjectClick = { project ->
                     viewModel.requestDeleteProject(project)
                 },
+                onExportAllClick = { uri ->
+                    viewModel.exportAll(context, uri)
+                },
+                onExportProjectClick = { project, uri ->
+                    viewModel.exportProject(context, project.id, uri)
+                },
                 onNavigateToCategories = {
                     navController.navigate(Screen.Categories)
+                },
+                onSnackbarDismissed = {
+                    viewModel.clearSnackbarMessage()
                 }
             )
         }
@@ -106,7 +117,6 @@ fun AppNavigation(
             )
         ) { backStackEntry ->
             val projectId = backStackEntry.arguments?.getString("projectId") ?: ""
-            val context = LocalContext.current
             val database = remember { AppDatabase.getDatabase(context) }
 
             val detailViewModel: ProjectDetailViewModel = viewModel(
@@ -116,7 +126,8 @@ fun AppNavigation(
                     projectRepository = ProjectRepository(database.projectDao()),
                     expenseRepository = ExpenseRepository(database.expenseDao()),
                     categoryRepository = CategoryRepository(database.categoryDao()),
-                    expenseDao = database.expenseDao()
+                    expenseDao = database.expenseDao(),
+                    backupRepository = BackupRepository(database.projectDao(), database.categoryDao(), database.expenseDao())
                 )
             )
             val detailUiState by detailViewModel.uiState.collectAsStateWithLifecycle()
@@ -146,12 +157,14 @@ fun AppNavigation(
                 onSnackbarDismissed = { detailViewModel.clearSnackbarMessage() },
                 onNavigateToCategories = {
                     navController.navigate(Screen.Categories)
+                },
+                onExportProjectClick = { uri ->
+                    detailViewModel.exportProject(context, uri)
                 }
             )
         }
 
         composable(Screen.Categories) {
-            val context = LocalContext.current
             val database = remember { AppDatabase.getDatabase(context) }
             val categoriesViewModel: CategoriesViewModel = viewModel(
                 factory = CategoriesViewModel.Factory(CategoryRepository(database.categoryDao()))
@@ -183,7 +196,6 @@ fun AppNavigation(
             arguments = listOf(navArgument("categoryId") { type = NavType.StringType })
         ) { backStackEntry ->
             val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
-            val context = LocalContext.current
             val database = remember { AppDatabase.getDatabase(context) }
             val detailViewModel: CategoryDetailViewModel = viewModel(
                 key = categoryId,

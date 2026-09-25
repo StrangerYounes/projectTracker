@@ -1,5 +1,8 @@
 package com.unes.projecttracker.ui.project
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -79,9 +83,19 @@ fun ProjectDetailScreen(
     onNoteChanged: (String) -> Unit,
     onUndoDelete: () -> Unit,
     onSnackbarDismissed: () -> Unit,
-    onNavigateToCategories: () -> Unit
+    onNavigateToCategories: () -> Unit,
+    onExportProjectClick: (Uri) -> Unit
 ) {
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            onExportProjectClick(uri)
+        }
+    }
 
     val snackbarMessage = uiState.snackbarMessage
     LaunchedEffect(snackbarMessage) {
@@ -118,6 +132,16 @@ fun ProjectDetailScreen(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Export Project") },
+                            onClick = {
+                                showMenu = false
+                                val projectName = uiState.project?.name ?: "project"
+                                val safeName = projectName.replace("\\s+".toRegex(), "_")
+                                val defaultName = "${safeName}_backup_${System.currentTimeMillis()}.json"
+                                exportLauncher.launch(defaultName)
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Manage Categories") },
                             onClick = {

@@ -1,5 +1,8 @@
 package com.unes.projecttracker.ui.project
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,13 +39,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,8 +65,42 @@ fun ProjectListScreen(
     onCreateProjectClick: () -> Unit,
     onEditProjectClick: (Project) -> Unit,
     onDeleteProjectClick: (Project) -> Unit,
-    onNavigateToCategories: () -> Unit
+    onExportAllClick: (Uri) -> Unit,
+    onExportProjectClick: (Project, Uri) -> Unit,
+    onNavigateToCategories: () -> Unit,
+    onSnackbarDismissed: () -> Unit
 ) {
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var projectToExport by remember { mutableStateOf<Project?>(null) }
+
+    val exportAllLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            onExportAllClick(uri)
+        }
+    }
+
+    val exportProjectLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val project = projectToExport
+        if (uri != null && project != null) {
+            onExportProjectClick(project, uri)
+        }
+        projectToExport = null
+    }
+
+    val snackbarMessage = uiState.snackbarMessage
+    LaunchedEffect(snackbarMessage) {
+        if (snackbarMessage != null) {
+            snackbarHostState.showSnackbar(snackbarMessage)
+            onSnackbarDismissed()
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -73,6 +114,14 @@ fun ProjectListScreen(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Export All Projects") },
+                            onClick = {
+                                showMenu = false
+                                val defaultName = "project_tracker_backup_all_${System.currentTimeMillis()}.json"
+                                exportAllLauncher.launch(defaultName)
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Manage Categories") },
                             onClick = {
@@ -98,7 +147,8 @@ fun ProjectListScreen(
                     Icon(imageVector = Icons.Default.Add, contentDescription = "Create Project")
                 }
             }
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -134,7 +184,13 @@ fun ProjectListScreen(
                                 totalSpent = totalSpent,
                                 onClick = { onProjectClick(project.id) },
                                 onEditClick = { onEditProjectClick(project) },
-                                onDeleteClick = { onDeleteProjectClick(project) }
+                                onDeleteClick = { onDeleteProjectClick(project) },
+                                onExportClick = {
+                                    projectToExport = project
+                                    val safeName = project.name.replace("\\s+".toRegex(), "_")
+                                    val defaultName = "${safeName}_backup_${System.currentTimeMillis()}.json"
+                                    exportProjectLauncher.launch(defaultName)
+                                }
                             )
                         }
                     }
@@ -151,8 +207,11 @@ fun ProjectItemCard(
     onClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onExportClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showCardMenu by remember { mutableStateOf(false) }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -212,7 +271,7 @@ fun ProjectItemCard(
                 }
             }
 
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onEditClick) {
                     Icon(
                         imageVector = Icons.Default.Edit,
@@ -226,6 +285,27 @@ fun ProjectItemCard(
                         contentDescription = "Delete ${project.name}",
                         tint = MaterialTheme.colorScheme.error
                     )
+                }
+                Box {
+                    IconButton(onClick = { showCardMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Project options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showCardMenu,
+                        onDismissRequest = { showCardMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Export Project") },
+                            onClick = {
+                                showCardMenu = false
+                                onExportClick()
+                            }
+                        )
+                    }
                 }
             }
         }
