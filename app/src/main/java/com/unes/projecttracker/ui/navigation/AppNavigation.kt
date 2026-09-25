@@ -140,6 +140,7 @@ fun AppNavigation(
                 onAmountChanged = { amount -> detailViewModel.onAmountChanged(amount) },
                 onDateChanged = { epochDay -> detailViewModel.onDateChanged(epochDay) },
                 onCategorySelected = { category -> detailViewModel.onCategorySelected(category) },
+                onSubcategorySelected = { subcategory -> detailViewModel.onSubcategorySelected(subcategory) },
                 onNoteChanged = { note -> detailViewModel.onNoteChanged(note) },
                 onUndoDelete = { detailViewModel.undoDeleteExpense() },
                 onSnackbarDismissed = { detailViewModel.clearSnackbarMessage() },

@@ -1,10 +1,15 @@
 package com.unes.projecttracker.ui.project
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -28,13 +33,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.unes.projecttracker.data.model.Category
 import com.unes.projecttracker.data.model.Expense
+import com.unes.projecttracker.data.model.Subcategory
+import com.unes.projecttracker.ui.util.ColorPalette
 import com.unes.projecttracker.ui.util.DateUtils
+import com.unes.projecttracker.ui.util.IconRegistry
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +54,7 @@ fun ExpenseFormDialog(
     amountInput: String,
     expenseDateEpochDay: Long,
     selectedCategory: Category?,
+    selectedSubcategory: Subcategory?,
     noteInput: String,
     amountValidationError: String?,
     categoryValidationError: String?,
@@ -53,10 +64,12 @@ fun ExpenseFormDialog(
     onAmountChanged: (String) -> Unit,
     onDateChanged: (Long) -> Unit,
     onCategorySelected: (Category) -> Unit,
+    onSubcategorySelected: (Subcategory?) -> Unit,
     onNoteChanged: (String) -> Unit
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var categoryExpanded by remember { mutableStateOf(false) }
+    var subcategoryExpanded by remember { mutableStateOf(false) }
 
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = DateUtils.epochDayToMillis(expenseDateEpochDay)
@@ -96,7 +109,7 @@ fun ExpenseFormDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 450.dp)
+                    .heightIn(max = 480.dp)
                     .padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -138,10 +151,30 @@ fun ExpenseFormDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = selectedCategory?.name ?: "",
+                        value = selectedCategory?.let { it.name + if (it.isArchived) " (Archived)" else "" } ?: "",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Category*") },
+                        leadingIcon = {
+                            if (selectedCategory != null) {
+                                val iconVector = IconRegistry.getIcon(selectedCategory.iconIdentifier)
+                                val color = ColorPalette.parseColor(selectedCategory.iconColor)
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(color.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = iconVector,
+                                        contentDescription = selectedCategory.name,
+                                        tint = color,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
                         isError = categoryValidationError != null,
                         modifier = Modifier
@@ -158,14 +191,126 @@ fun ExpenseFormDialog(
                         expanded = categoryExpanded,
                         onDismissRequest = { categoryExpanded = false }
                     ) {
-                        categories.forEach { category ->
+                        val availableCategories = categories.filter { !it.isArchived || it.id == selectedCategory?.id }
+                        availableCategories.forEach { category ->
+                            val iconVector = IconRegistry.getIcon(category.iconIdentifier)
+                            val color = ColorPalette.parseColor(category.iconColor)
                             DropdownMenuItem(
-                                text = { Text(category.name) },
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(color.copy(alpha = 0.2f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = iconVector,
+                                                contentDescription = category.name,
+                                                tint = color,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Text(category.name + if (category.isArchived) " (Archived)" else "")
+                                    }
+                                },
                                 onClick = {
                                     onCategorySelected(category)
                                     categoryExpanded = false
                                 }
                             )
+                        }
+                    }
+                }
+
+                val availableSubcategories = remember(selectedCategory, expenseToEdit) {
+                    selectedCategory?.subcategories?.filter { !it.isArchived || it.id == expenseToEdit?.subcategoryId } ?: emptyList()
+                }
+
+                if (availableSubcategories.isNotEmpty()) {
+                    ExposedDropdownMenuBox(
+                        expanded = subcategoryExpanded,
+                        onExpandedChange = { subcategoryExpanded = !subcategoryExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedSubcategory?.let { it.name + if (it.isArchived) " (Archived)" else "" } ?: "None",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Subcategory (Optional)") },
+                            leadingIcon = {
+                                if (selectedSubcategory != null) {
+                                    val iconVector = IconRegistry.getIcon(selectedSubcategory.iconIdentifier)
+                                    val color = ColorPalette.parseColor(selectedSubcategory.iconColor)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(color.copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = iconVector,
+                                            contentDescription = selectedSubcategory.name,
+                                            tint = color,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subcategoryExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = subcategoryExpanded,
+                            onDismissRequest = { subcategoryExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    onSubcategorySelected(null)
+                                    subcategoryExpanded = false
+                                }
+                            )
+                            availableSubcategories.forEach { subcategory ->
+                                val subIcon = IconRegistry.getIcon(subcategory.iconIdentifier)
+                                val subColor = ColorPalette.parseColor(subcategory.iconColor)
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(subColor.copy(alpha = 0.2f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = subIcon,
+                                                    contentDescription = subcategory.name,
+                                                    tint = subColor,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                            Text(subcategory.name + if (subcategory.isArchived) " (Archived)" else "")
+                                        }
+                                    },
+                                    onClick = {
+                                        onSubcategorySelected(subcategory)
+                                        subcategoryExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

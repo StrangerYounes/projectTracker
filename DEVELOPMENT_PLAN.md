@@ -877,7 +877,7 @@ usable as a basic project expense tracker.
 
 ## Phase 3 — Categories and Subcategories
 
-Status: NOT STARTED
+Status: COMPLETE
 
 Implement:
 
@@ -930,6 +930,21 @@ Improve:
 - General interaction flow
 
 This phase should focus on making the application feel finished.
+
+
+## Phase 5 additions (noted during earlier phases)
+
+- Expense list rows show both a pencil and a trash icon on every row. Consider
+  tap-to-edit with delete moved into the edit screen, or a swipe action, so
+  each row has fewer buttons.
+- Project detail screen shows the project name twice (top app bar and the
+  summary card). Consider removing one.
+- Review the Material 3 date picker's look and feel in the expense form —
+  confirm it fits the app's overall style once the app has a real visual
+  identity pass.
+- Category chip in the expense list currently shows text only; once icons
+  and colors are wired in (Phase 3), confirm sizing and contrast look right
+  in both light and dark themes.
 
 ---
 

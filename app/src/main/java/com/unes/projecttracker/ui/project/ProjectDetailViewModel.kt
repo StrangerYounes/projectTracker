@@ -7,6 +7,7 @@ import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.model.Category
 import com.unes.projecttracker.data.model.Expense
 import com.unes.projecttracker.data.model.Project
+import com.unes.projecttracker.data.model.Subcategory
 import com.unes.projecttracker.data.model.toEntity
 import com.unes.projecttracker.data.repository.CategoryRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
@@ -33,6 +34,7 @@ data class ProjectDetailUiState(
     val amountInput: String = "",
     val expenseDateEpochDay: Long = DateUtils.getCurrentEpochDay(),
     val selectedCategory: Category? = null,
+    val selectedSubcategory: Subcategory? = null,
     val noteInput: String = "",
     val amountValidationError: String? = null,
     val categoryValidationError: String? = null,
@@ -57,24 +59,37 @@ class ProjectDetailViewModel(
                 projectRepository.getProject(projectId),
                 expenseRepository.getExpensesForProject(projectId),
                 expenseRepository.getTotalSpentForProject(projectId),
-                categoryRepository.categories
+                categoryRepository.getCategories(includeArchived = true)
             ) { project, expenses, totalSpent, categories ->
+                val currentState = _uiState.value
+                val updatedSelectedCategory = if (currentState.selectedCategory != null) {
+                    categories.find { it.id == currentState.selectedCategory.id } ?: currentState.selectedCategory
+                } else {
+                    categories.firstOrNull { !it.isArchived } ?: categories.firstOrNull()
+                }
+                val updatedSelectedSubcategory = if (currentState.selectedSubcategory != null && updatedSelectedCategory != null) {
+                    updatedSelectedCategory.subcategories.find { it.id == currentState.selectedSubcategory.id } ?: currentState.selectedSubcategory
+                } else {
+                    null
+                }
+
                 ProjectDetailUiState(
                     isLoading = false,
                     project = project,
                     expenses = expenses,
                     totalSpent = totalSpent,
                     categories = categories,
-                    isAddEditExpenseDialogOpen = _uiState.value.isAddEditExpenseDialogOpen,
-                    expenseToEdit = _uiState.value.expenseToEdit,
-                    amountInput = _uiState.value.amountInput,
-                    expenseDateEpochDay = _uiState.value.expenseDateEpochDay,
-                    selectedCategory = _uiState.value.selectedCategory ?: categories.firstOrNull(),
-                    noteInput = _uiState.value.noteInput,
-                    amountValidationError = _uiState.value.amountValidationError,
-                    categoryValidationError = _uiState.value.categoryValidationError,
-                    snackbarMessage = _uiState.value.snackbarMessage,
-                    recentDeletedExpense = _uiState.value.recentDeletedExpense
+                    isAddEditExpenseDialogOpen = currentState.isAddEditExpenseDialogOpen,
+                    expenseToEdit = currentState.expenseToEdit,
+                    amountInput = currentState.amountInput,
+                    expenseDateEpochDay = currentState.expenseDateEpochDay,
+                    selectedCategory = updatedSelectedCategory,
+                    selectedSubcategory = updatedSelectedSubcategory,
+                    noteInput = currentState.noteInput,
+                    amountValidationError = currentState.amountValidationError,
+                    categoryValidationError = currentState.categoryValidationError,
+                    snackbarMessage = currentState.snackbarMessage,
+                    recentDeletedExpense = currentState.recentDeletedExpense
                 )
             }.collect { newState ->
                 _uiState.value = newState
@@ -83,7 +98,7 @@ class ProjectDetailViewModel(
     }
 
     fun openAddExpenseDialog() {
-        val defaultCategory = _uiState.value.categories.firstOrNull()
+        val defaultCategory = _uiState.value.categories.firstOrNull { !it.isArchived } ?: _uiState.value.categories.firstOrNull()
         _uiState.update {
             it.copy(
                 isAddEditExpenseDialogOpen = true,
@@ -91,6 +106,7 @@ class ProjectDetailViewModel(
                 amountInput = "",
                 expenseDateEpochDay = DateUtils.getCurrentEpochDay(),
                 selectedCategory = defaultCategory,
+                selectedSubcategory = null,
                 noteInput = "",
                 amountValidationError = null,
                 categoryValidationError = null
@@ -111,6 +127,7 @@ class ProjectDetailViewModel(
 
         val category = _uiState.value.categories.find { it.id == expense.categoryId }
             ?: _uiState.value.categories.firstOrNull()
+        val subcategory = category?.subcategories?.find { it.id == expense.subcategoryId }
 
         _uiState.update {
             it.copy(
@@ -119,6 +136,7 @@ class ProjectDetailViewModel(
                 amountInput = amountStr,
                 expenseDateEpochDay = expense.expenseDate,
                 selectedCategory = category,
+                selectedSubcategory = subcategory,
                 noteInput = expense.note ?: "",
                 amountValidationError = null,
                 categoryValidationError = null
@@ -131,6 +149,7 @@ class ProjectDetailViewModel(
             it.copy(
                 isAddEditExpenseDialogOpen = false,
                 expenseToEdit = null,
+                selectedSubcategory = null,
                 amountValidationError = null,
                 categoryValidationError = null
             )
@@ -154,10 +173,18 @@ class ProjectDetailViewModel(
 
     fun onCategorySelected(category: Category) {
         _uiState.update {
+            val subcategoryBelongs = it.selectedSubcategory?.categoryId == category.id
             it.copy(
                 selectedCategory = category,
+                selectedSubcategory = if (subcategoryBelongs) it.selectedSubcategory else null,
                 categoryValidationError = null
             )
+        }
+    }
+
+    fun onSubcategorySelected(subcategory: Subcategory?) {
+        _uiState.update {
+            it.copy(selectedSubcategory = subcategory)
         }
     }
 
@@ -208,7 +235,7 @@ class ProjectDetailViewModel(
                     amount = minorUnits!!,
                     expenseDate = state.expenseDateEpochDay,
                     categoryId = category!!.id,
-                    subcategoryId = null,
+                    subcategoryId = state.selectedSubcategory?.id,
                     note = state.noteInput
                 )
             } else {
@@ -217,7 +244,7 @@ class ProjectDetailViewModel(
                     amount = minorUnits!!,
                     expenseDate = state.expenseDateEpochDay,
                     categoryId = category!!.id,
-                    subcategoryId = null,
+                    subcategoryId = state.selectedSubcategory?.id,
                     note = state.noteInput
                 )
             }

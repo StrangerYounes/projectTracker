@@ -1,5 +1,6 @@
 package com.unes.projecttracker.ui.project
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -47,13 +49,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.unes.projecttracker.data.model.Category
 import com.unes.projecttracker.data.model.Expense
+import com.unes.projecttracker.data.model.Subcategory
+import com.unes.projecttracker.ui.util.ColorPalette
 import com.unes.projecttracker.ui.util.CurrencyUtils
 import com.unes.projecttracker.ui.util.DateUtils
+import com.unes.projecttracker.ui.util.IconRegistry
 import com.unes.projecttracker.ui.util.MoneyUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,6 +75,7 @@ fun ProjectDetailScreen(
     onAmountChanged: (String) -> Unit,
     onDateChanged: (Long) -> Unit,
     onCategorySelected: (Category) -> Unit,
+    onSubcategorySelected: (Subcategory?) -> Unit,
     onNoteChanged: (String) -> Unit,
     onUndoDelete: () -> Unit,
     onSnackbarDismissed: () -> Unit,
@@ -287,9 +294,11 @@ fun ProjectDetailScreen(
                                     key = { it.id }
                                 ) { expense ->
                                     val category = categoryMap[expense.categoryId]
+                                    val subcategory = category?.subcategories?.find { it.id == expense.subcategoryId }
                                     ExpenseItemCard(
                                         expense = expense,
-                                        categoryName = category?.name ?: "Category",
+                                        category = category,
+                                        subcategory = subcategory,
                                         currencyCode = project.currency,
                                         onEditClick = { onEditExpenseClick(expense) },
                                         onDeleteClick = { onDeleteExpenseClick(expense) }
@@ -310,6 +319,7 @@ fun ProjectDetailScreen(
             amountInput = uiState.amountInput,
             expenseDateEpochDay = uiState.expenseDateEpochDay,
             selectedCategory = uiState.selectedCategory,
+            selectedSubcategory = uiState.selectedSubcategory,
             noteInput = uiState.noteInput,
             amountValidationError = uiState.amountValidationError,
             categoryValidationError = uiState.categoryValidationError,
@@ -319,6 +329,7 @@ fun ProjectDetailScreen(
             onAmountChanged = onAmountChanged,
             onDateChanged = onDateChanged,
             onCategorySelected = onCategorySelected,
+            onSubcategorySelected = onSubcategorySelected,
             onNoteChanged = onNoteChanged
         )
     }
@@ -327,12 +338,26 @@ fun ProjectDetailScreen(
 @Composable
 fun ExpenseItemCard(
     expense: Expense,
-    categoryName: String,
+    category: Category?,
+    subcategory: Subcategory?,
     currencyCode: String,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val iconVector = IconRegistry.getIcon(category?.iconIdentifier)
+    val color = ColorPalette.parseColor(category?.iconColor)
+
+    val categoryText = buildString {
+        append(category?.name ?: "Category")
+        if (category?.isArchived == true) append(" (Archived)")
+        if (subcategory != null) {
+            append(" · ")
+            append(subcategory.name)
+            if (subcategory.isArchived) append(" (Archived)")
+        }
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -348,33 +373,49 @@ fun ExpenseItemCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(color.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = categoryName,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    Icon(
+                        imageVector = iconVector,
+                        contentDescription = category?.name ?: "Category",
+                        tint = color,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
-                if (!expense.note.isNullOrBlank()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        text = expense.note,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = categoryText,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
+
+                    if (!expense.note.isNullOrBlank()) {
+                        Text(
+                            text = expense.note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
