@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -40,11 +39,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.unes.projecttracker.ui.util.AppSnackbarHost
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -102,7 +102,8 @@ fun ProjectDetailScreen(
         if (snackbarMessage != null) {
             val result = snackbarHostState.showSnackbar(
                 message = snackbarMessage,
-                actionLabel = if (uiState.recentDeletedExpense != null) "Undo" else null
+                actionLabel = if (uiState.recentDeletedExpense != null) "Undo" else null,
+                duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
                 onUndoDelete()
@@ -114,7 +115,7 @@ fun ProjectDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(uiState.project?.name ?: "Project Details") },
+                title = { Text("Project Details") },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(
@@ -169,7 +170,7 @@ fun ProjectDetailScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { AppSnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -324,8 +325,7 @@ fun ProjectDetailScreen(
                                         category = category,
                                         subcategory = subcategory,
                                         currencyCode = project.currency,
-                                        onEditClick = { onEditExpenseClick(expense) },
-                                        onDeleteClick = { onDeleteExpenseClick(expense) }
+                                        onEditClick = { onEditExpenseClick(expense) }
                                     )
                                 }
                             }
@@ -354,7 +354,13 @@ fun ProjectDetailScreen(
             onDateChanged = onDateChanged,
             onCategorySelected = onCategorySelected,
             onSubcategorySelected = onSubcategorySelected,
-            onNoteChanged = onNoteChanged
+            onNoteChanged = onNoteChanged,
+            onDelete = uiState.expenseToEdit?.let { expense ->
+                {
+                    onDeleteExpenseClick(expense)
+                    onDismissExpenseDialog()
+                }
+            }
         )
     }
 }
@@ -366,7 +372,6 @@ fun ExpenseItemCard(
     subcategory: Subcategory?,
     currencyCode: String,
     onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val iconVector = IconRegistry.getIcon(category?.iconIdentifier)
@@ -447,23 +452,6 @@ fun ExpenseItemCard(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
-
-                Row {
-                    IconButton(onClick = onEditClick) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Edit expense",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    IconButton(onClick = onDeleteClick) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete expense",
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
             }
         }
     }

@@ -39,8 +39,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import com.unes.projecttracker.ui.util.AppSnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -105,7 +106,10 @@ fun ProjectListScreen(
     val snackbarMessage = uiState.snackbarMessage
     LaunchedEffect(snackbarMessage) {
         if (snackbarMessage != null) {
-            snackbarHostState.showSnackbar(snackbarMessage)
+            snackbarHostState.showSnackbar(
+                message = snackbarMessage,
+                duration = SnackbarDuration.Short
+            )
             onSnackbarDismissed()
         }
     }
@@ -164,7 +168,7 @@ fun ProjectListScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { AppSnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier

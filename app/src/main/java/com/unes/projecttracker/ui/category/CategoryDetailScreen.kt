@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.unes.projecttracker.data.model.Subcategory
+import com.unes.projecttracker.ui.util.AppSnackbarHost
 import com.unes.projecttracker.ui.util.ColorPalette
 import com.unes.projecttracker.ui.util.IconRegistry
 
@@ -45,7 +46,10 @@ fun CategoryDetailScreen(
     val snackbarMessage = uiState.snackbarMessage
     LaunchedEffect(snackbarMessage) {
         if (snackbarMessage != null) {
-            snackbarHostState.showSnackbar(snackbarMessage)
+            snackbarHostState.showSnackbar(
+                message = snackbarMessage,
+                duration = SnackbarDuration.Short
+            )
             onSnackbarDismissed()
         }
     }
@@ -82,7 +86,7 @@ fun CategoryDetailScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { AppSnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
