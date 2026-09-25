@@ -218,6 +218,37 @@ class ProjectViewModel(
         }
     }
 
+    fun importBackup(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val jsonString = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                        inputStream.bufferedReader().use { it.readText() }
+                    } ?: throw IllegalStateException("Could not open input stream")
+                }
+                val result = backupRepository.importJson(jsonString)
+                _uiState.update {
+                    it.copy(
+                        snackbarMessage = "Successfully imported ${result.projectsCount} project(s) and ${result.expensesCount} expense(s)",
+                        navigateToProjectList = true
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        snackbarMessage = "Import failed: ${e.localizedMessage ?: "Unknown error"}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearNavigateToProjectList() {
+        _uiState.update {
+            it.copy(navigateToProjectList = false)
+        }
+    }
+
     class Factory(
         private val repository: ProjectRepository,
         private val expenseDao: ExpenseDao,

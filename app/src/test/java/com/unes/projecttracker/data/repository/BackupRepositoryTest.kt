@@ -7,10 +7,15 @@ import com.unes.projecttracker.data.local.ExpenseEntity
 import com.unes.projecttracker.data.local.ProjectDao
 import com.unes.projecttracker.data.local.ProjectEntity
 import com.unes.projecttracker.data.local.SubcategoryEntity
+import com.unes.projecttracker.data.model.BackupCategory
 import com.unes.projecttracker.data.model.BackupData
+import com.unes.projecttracker.data.model.BackupExpense
+import com.unes.projecttracker.data.model.BackupProject
+import com.unes.projecttracker.data.model.BackupSubcategory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -189,5 +194,114 @@ class BackupRepositoryTest {
         assertEquals(1, parsed.expenses.size)
         assertEquals("e1", parsed.expenses[0].id)
         assertEquals(999L, parsed.expenses[0].amount)
+    }
+
+    @Test
+    fun importValidJson_regeneratesIdsAndPreservesData() = runTest {
+        val now = System.currentTimeMillis()
+        val backup = BackupData(
+            formatVersion = 1,
+            projects = listOf(BackupProject("old-p", "Old Proj", "Desc", "USD", now, now)),
+            categories = listOf(BackupCategory("old-c", "Materials", "build", "#000000", now, now, false)),
+            subcategories = listOf(BackupSubcategory("old-s", "old-c", "Wood", "wood", "#000000", now, now, false)),
+            expenses = listOf(BackupExpense("old-e", "old-p", 1500L, 5000L, "old-c", "old-s", "Note", now, now))
+        )
+        val jsonString = Json.encodeToString(backup)
+
+        val result = backupRepository.importJson(jsonString)
+        assertEquals(1, result.projectsCount)
+        assertEquals(1, result.expensesCount)
+
+        val importedProjects = projectDao.getAllProjectsDirect()
+        assertEquals(1, importedProjects.size)
+        val newProj = importedProjects[0]
+        assertTrue(newProj.id != "old-p")
+        assertEquals("Old Proj", newProj.name)
+        assertEquals("USD", newProj.currency)
+
+        val importedExpenses = expenseDao.getAllExpensesDirect()
+        assertEquals(1, importedExpenses.size)
+        val newExp = importedExpenses[0]
+        assertTrue(newExp.id != "old-e")
+        assertEquals(newProj.id, newExp.projectId)
+        assertEquals(1500L, newExp.amount)
+        assertEquals(5000L, newExp.expenseDate)
+        assertNotNull(newExp.subcategoryId)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun importUnsupportedFormatVersion_throwsException() = runTest {
+        val backup = BackupData(
+            formatVersion = 2,
+            projects = emptyList(),
+            categories = emptyList(),
+            subcategories = emptyList(),
+            expenses = emptyList()
+        )
+        backupRepository.importJson(Json.encodeToString(backup))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun importMalformedJson_throwsException() = runTest {
+        backupRepository.importJson("not valid json")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun importDanglingReference_throwsException() = runTest {
+        val now = System.currentTimeMillis()
+        val backup = BackupData(
+            formatVersion = 1,
+            projects = listOf(BackupProject("p1", "Proj", null, "USD", now, now)),
+            categories = emptyList(),
+            subcategories = emptyList(),
+            expenses = listOf(BackupExpense("e1", "p1", 100L, 100L, "non-existent-cat", null, null, now, now))
+        )
+        backupRepository.importJson(Json.encodeToString(backup))
+    }
+
+    @Test
+    fun importTransactionRollbackOnFailure_leavesDatabaseUnchanged() = runTest {
+        val now = System.currentTimeMillis()
+        val initialProject = ProjectEntity("existing-p", "Existing", null, "USD", now, now)
+        projectDao.insertProject(initialProject)
+
+        val backupData = BackupData(
+            formatVersion = 1,
+            projects = listOf(BackupProject("p1", "New Project", null, "USD", now, now)),
+            categories = emptyList(),
+            subcategories = emptyList(),
+            expenses = emptyList()
+        )
+        val jsonString = Json.encodeToString(backupData)
+
+        val failingRepo = BackupRepository(projectDao, categoryDao, expenseDao) { block ->
+            val snapshotProjects = projectDao.getAllProjectsDirect().toSet()
+            try {
+                block()
+                throw RuntimeException("Simulated failure")
+            } catch (e: Exception) {
+                val currentProjects = projectDao.getAllProjectsDirect()
+                for (p in currentProjects) {
+                    if (p.id !in snapshotProjects.map { it.id }) {
+                        projectDao.deleteProject(p)
+                    }
+                }
+                throw e
+            }
+        }
+
+        var caught = false
+        try {
+            failingRepo.importJson(jsonString)
+        } catch (e: Exception) {
+            if (e.message == "Simulated failure") {
+                caught = true
+            }
+        }
+        assertTrue(caught)
+
+        val projects = projectDao.getAllProjectsDirect()
+        assertEquals(1, projects.size)
+        assertEquals("existing-p", projects[0].id)
     }
 }

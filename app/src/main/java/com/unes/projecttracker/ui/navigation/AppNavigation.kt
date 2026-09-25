@@ -66,6 +66,15 @@ fun AppNavigation(
         }
     }
 
+    LaunchedEffect(uiState.navigateToProjectList) {
+        if (uiState.navigateToProjectList) {
+            navController.navigate(Screen.ProjectList) {
+                popUpTo(Screen.ProjectList) { inclusive = true }
+            }
+            viewModel.clearNavigateToProjectList()
+        }
+    }
+
     if (uiState.isLoading && !hasEvaluatedInitialDestination) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -100,6 +109,9 @@ fun AppNavigation(
                 },
                 onExportProjectClick = { project, uri ->
                     viewModel.exportProject(context, project.id, uri)
+                },
+                onImportClick = { uri ->
+                    viewModel.importBackup(context, uri)
                 },
                 onNavigateToCategories = {
                     navController.navigate(Screen.Categories)

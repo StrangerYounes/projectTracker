@@ -67,6 +67,7 @@ fun ProjectListScreen(
     onDeleteProjectClick: (Project) -> Unit,
     onExportAllClick: (Uri) -> Unit,
     onExportProjectClick: (Project, Uri) -> Unit,
+    onImportClick: (Uri) -> Unit,
     onNavigateToCategories: () -> Unit,
     onSnackbarDismissed: () -> Unit
 ) {
@@ -91,6 +92,14 @@ fun ProjectListScreen(
             onExportProjectClick(project, uri)
         }
         projectToExport = null
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onImportClick(uri)
+        }
     }
 
     val snackbarMessage = uiState.snackbarMessage
@@ -120,6 +129,13 @@ fun ProjectListScreen(
                                 showMenu = false
                                 val defaultName = "project_tracker_backup_all_${System.currentTimeMillis()}.json"
                                 exportAllLauncher.launch(defaultName)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Import") },
+                            onClick = {
+                                showMenu = false
+                                importLauncher.launch(arrayOf("application/json", "*/*"))
                             }
                         )
                         DropdownMenuItem(

@@ -10,5 +10,6 @@ data class ProjectUiState(
     val projectToEdit: Project? = null,
     val projectToDelete: Project? = null,
     val nameValidationError: String? = null,
-    val snackbarMessage: String? = null
+    val snackbarMessage: String? = null,
+    val navigateToProjectList: Boolean = false
 )
