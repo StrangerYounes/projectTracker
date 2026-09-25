@@ -39,4 +39,56 @@ interface ExpenseDao {
 
     @Query("SELECT SUM(amount) FROM expenses WHERE projectId = :projectId")
     fun getTotalSpentForProject(projectId: String): Flow<Long?>
+
+    @Query("""
+        SELECT 
+            COALESCE(SUM(amount), 0) AS totalSpent,
+            COUNT(*) AS count,
+            COALESCE(MAX(amount), 0) AS maxExpense
+        FROM expenses
+        WHERE projectId = :projectId
+    """)
+    fun getSummaryStatsForProject(projectId: String): Flow<ProjectSummaryStatsEntity>
+
+    @Query("""
+        SELECT 
+            COALESCE(SUM(amount), 0) AS totalSpent,
+            COUNT(*) AS count,
+            COALESCE(MAX(amount), 0) AS maxExpense
+        FROM expenses
+        WHERE projectId = :projectId
+    """)
+    suspend fun getSummaryStatsForProjectDirect(projectId: String): ProjectSummaryStatsEntity
+
+    @Query("""
+        SELECT 
+            e.categoryId AS categoryId,
+            COALESCE(c.name, 'Unknown Category') AS categoryName,
+            COALESCE(c.iconIdentifier, 'category_default') AS categoryIcon,
+            COALESCE(c.iconColor, '#9E9E9E') AS categoryColor,
+            COALESCE(c.isArchived, 0) AS categoryIsArchived,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        LEFT JOIN categories c ON e.categoryId = c.id
+        WHERE e.projectId = :projectId
+        GROUP BY e.categoryId, c.name, c.iconIdentifier, c.iconColor, c.isArchived
+        ORDER BY totalSpent DESC
+    """)
+    fun getCategorySpendingForProject(projectId: String): Flow<List<CategorySpendingEntity>>
+
+    @Query("""
+        SELECT 
+            e.categoryId AS categoryId,
+            COALESCE(c.name, 'Unknown Category') AS categoryName,
+            COALESCE(c.iconIdentifier, 'category_default') AS categoryIcon,
+            COALESCE(c.iconColor, '#9E9E9E') AS categoryColor,
+            COALESCE(c.isArchived, 0) AS categoryIsArchived,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        LEFT JOIN categories c ON e.categoryId = c.id
+        WHERE e.projectId = :projectId
+        GROUP BY e.categoryId, c.name, c.iconIdentifier, c.iconColor, c.isArchived
+        ORDER BY totalSpent DESC
+    """)
+    suspend fun getCategorySpendingForProjectDirect(projectId: String): List<CategorySpendingEntity>
 }

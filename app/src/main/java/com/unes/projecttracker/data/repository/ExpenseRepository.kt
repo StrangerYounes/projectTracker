@@ -2,7 +2,9 @@ package com.unes.projecttracker.data.repository
 
 import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.local.ExpenseEntity
+import com.unes.projecttracker.data.model.CategorySpending
 import com.unes.projecttracker.data.model.Expense
+import com.unes.projecttracker.data.model.ProjectSummaryStats
 import com.unes.projecttracker.data.model.toDomainModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -19,6 +21,18 @@ class ExpenseRepository(private val expenseDao: ExpenseDao) {
     fun getTotalSpentForProject(projectId: String): Flow<Long> {
         return expenseDao.getTotalSpentForProject(projectId).map { sum ->
             sum ?: 0L
+        }
+    }
+
+    fun getSummaryStatsForProject(projectId: String): Flow<ProjectSummaryStats> {
+        return expenseDao.getSummaryStatsForProject(projectId).map { entity ->
+            entity.toDomainModel()
+        }
+    }
+
+    fun getCategorySpendingForProject(projectId: String): Flow<List<CategorySpending>> {
+        return expenseDao.getCategorySpendingForProject(projectId).map { entities ->
+            entities.map { it.toDomainModel() }
         }
     }
 

@@ -48,6 +48,18 @@ class FakeExpenseDao : ExpenseDao {
     override fun getTotalSpentForProject(projectId: String): Flow<Long?> {
         return totalsMap.getOrPut(projectId) { MutableStateFlow(0L) }
     }
+
+    override fun getSummaryStatsForProject(projectId: String): Flow<com.unes.projecttracker.data.local.ProjectSummaryStatsEntity> =
+        flowOf(com.unes.projecttracker.data.local.ProjectSummaryStatsEntity(0L, 0, 0L))
+
+    override suspend fun getSummaryStatsForProjectDirect(projectId: String): com.unes.projecttracker.data.local.ProjectSummaryStatsEntity =
+        com.unes.projecttracker.data.local.ProjectSummaryStatsEntity(0L, 0, 0L)
+
+    override fun getCategorySpendingForProject(projectId: String): Flow<List<com.unes.projecttracker.data.local.CategorySpendingEntity>> =
+        flowOf(emptyList())
+
+    override suspend fun getCategorySpendingForProjectDirect(projectId: String): List<com.unes.projecttracker.data.local.CategorySpendingEntity> =
+        emptyList()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

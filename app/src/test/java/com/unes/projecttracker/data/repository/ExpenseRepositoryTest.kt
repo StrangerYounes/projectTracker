@@ -1,7 +1,9 @@
 package com.unes.projecttracker.data.repository
 
+import com.unes.projecttracker.data.local.CategorySpendingEntity
 import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.local.ExpenseEntity
+import com.unes.projecttracker.data.local.ProjectSummaryStatsEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -13,6 +15,12 @@ class ExpenseRepositoryTest {
 
     private val fakeExpenseDao = object : ExpenseDao {
         var totalSpent: Long? = 500L
+        var summaryStatsEntity = ProjectSummaryStatsEntity(totalSpent = 3000L, count = 3, maxExpense = 1500L)
+        var categorySpendingList = listOf(
+            CategorySpendingEntity("c1", "Materials", "construction", "#FF6200EE", false, 2000L),
+            CategorySpendingEntity("c2", "Labor", "group", "#FF3700B3", true, 1000L)
+        )
+
         override fun getExpensesForProject(projectId: String): Flow<List<ExpenseEntity>> = flowOf(emptyList())
         override fun getExpenseById(id: String): Flow<ExpenseEntity?> = flowOf(null)
         override suspend fun getExpenseByIdDirect(id: String): ExpenseEntity? = null
@@ -23,6 +31,11 @@ class ExpenseRepositoryTest {
         override suspend fun deleteExpense(expense: ExpenseEntity) {}
         override suspend fun deleteExpenseById(id: String) {}
         override fun getTotalSpentForProject(projectId: String): Flow<Long?> = flowOf(totalSpent)
+
+        override fun getSummaryStatsForProject(projectId: String): Flow<ProjectSummaryStatsEntity> = flowOf(summaryStatsEntity)
+        override suspend fun getSummaryStatsForProjectDirect(projectId: String): ProjectSummaryStatsEntity = summaryStatsEntity
+        override fun getCategorySpendingForProject(projectId: String): Flow<List<CategorySpendingEntity>> = flowOf(categorySpendingList)
+        override suspend fun getCategorySpendingForProjectDirect(projectId: String): List<CategorySpendingEntity> = categorySpendingList
     }
 
     private val repository = ExpenseRepository(fakeExpenseDao)
@@ -39,5 +52,30 @@ class ExpenseRepositoryTest {
         fakeExpenseDao.totalSpent = null
         val total = repository.getTotalSpentForProject("project-1").first()
         assertEquals(0L, total)
+    }
+
+    @Test
+    fun getSummaryStatsForProject_calculatesAverageCorrectly() = runTest {
+        fakeExpenseDao.summaryStatsEntity = ProjectSummaryStatsEntity(totalSpent = 3000L, count = 3, maxExpense = 1500L)
+        val stats = repository.getSummaryStatsForProject("project-1").first()
+
+        assertEquals(3000L, stats.totalSpent)
+        assertEquals(3, stats.transactionCount)
+        assertEquals(1000L, stats.averageExpense) // 3000 / 3
+        assertEquals(1500L, stats.largestExpense)
+    }
+
+    @Test
+    fun getCategorySpendingForProject_mapsEntitiesToDomainModels() = runTest {
+        val categorySpending = repository.getCategorySpendingForProject("project-1").first()
+
+        assertEquals(2, categorySpending.size)
+        assertEquals("Materials", categorySpending[0].categoryName)
+        assertEquals(2000L, categorySpending[0].totalSpent)
+        assertEquals(false, categorySpending[0].isArchived)
+
+        assertEquals("Labor", categorySpending[1].categoryName)
+        assertEquals(1000L, categorySpending[1].totalSpent)
+        assertEquals(true, categorySpending[1].isArchived)
     }
 }

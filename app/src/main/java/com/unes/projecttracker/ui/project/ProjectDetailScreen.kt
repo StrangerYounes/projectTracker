@@ -84,6 +84,7 @@ fun ProjectDetailScreen(
     onUndoDelete: () -> Unit,
     onSnackbarDismissed: () -> Unit,
     onNavigateToCategories: () -> Unit,
+    onNavigateToStatistics: () -> Unit,
     onExportProjectClick: (Uri) -> Unit
 ) {
     val context = LocalContext.current
@@ -133,6 +134,13 @@ fun ProjectDetailScreen(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Statistics") },
+                            onClick = {
+                                showMenu = false
+                                onNavigateToStatistics()
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("Export Project") },
                             onClick = {

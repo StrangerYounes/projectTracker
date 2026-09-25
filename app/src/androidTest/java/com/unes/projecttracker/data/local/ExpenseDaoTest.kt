@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,5 +65,59 @@ class ExpenseDaoTest {
 
         val total = expenseDao.getTotalSpentForProject("p1").first()
         assertEquals(1500L, total)
+    }
+
+    @Test
+    fun summaryStats_withKnownFixtureData() = runBlocking {
+        val now = System.currentTimeMillis()
+        val project = ProjectEntity("p1", "Renovation", null, "USD", now, now)
+        projectDao.insertProject(project)
+
+        val cat1 = CategoryEntity("c1", "Materials", "construction", "#FF6200EE", now, now, false)
+        val cat2 = CategoryEntity("c2", "Labor", "group", "#FF3700B3", now, now, true) // archived
+        categoryDao.insertCategory(cat1)
+        categoryDao.insertCategory(cat2)
+
+        // Add expenses: $20.00, $10.00, $9.00 (in minor units: 2000, 1000, 900)
+        expenseDao.insertExpense(ExpenseEntity("e1", "p1", 2000L, 1000L, "c1", null, "Lumber", now, now))
+        expenseDao.insertExpense(ExpenseEntity("e2", "p1", 1000L, 1001L, "c1", null, "Nails", now, now))
+        expenseDao.insertExpense(ExpenseEntity("e3", "p1", 900L, 1002L, "c2", null, "Laborer", now, now))
+
+        val summary = expenseDao.getSummaryStatsForProject("p1").first()
+        assertEquals(3900L, summary.totalSpent)
+        assertEquals(3, summary.count)
+        assertEquals(2000L, summary.maxExpense)
+
+        val categorySpending = expenseDao.getCategorySpendingForProject("p1").first()
+        assertEquals(2, categorySpending.size)
+
+        // Sorted highest spending first
+        assertEquals("c1", categorySpending[0].categoryId)
+        assertEquals("Materials", categorySpending[0].categoryName)
+        assertEquals(3000L, categorySpending[0].totalSpent)
+        assertEquals(false, categorySpending[0].categoryIsArchived)
+
+        // Archived category still appears correctly
+        assertEquals("c2", categorySpending[1].categoryId)
+        assertEquals("Labor", categorySpending[1].categoryName)
+        assertEquals("group", categorySpending[1].categoryIcon)
+        assertEquals("#FF3700B3", categorySpending[1].categoryColor)
+        assertEquals(900L, categorySpending[1].totalSpent)
+        assertEquals(true, categorySpending[1].categoryIsArchived)
+    }
+
+    @Test
+    fun summaryStats_projectWithZeroExpenses() = runBlocking {
+        val now = System.currentTimeMillis()
+        val project = ProjectEntity("p0", "Empty Project", null, "USD", now, now)
+        projectDao.insertProject(project)
+
+        val summary = expenseDao.getSummaryStatsForProject("p0").first()
+        assertEquals(0L, summary.totalSpent)
+        assertEquals(0, summary.count)
+        assertEquals(0L, summary.maxExpense)
+
+        val categorySpending = expenseDao.getCategorySpendingForProject("p0").first()
+        assertTrue(categorySpending.isEmpty())
     }
 }

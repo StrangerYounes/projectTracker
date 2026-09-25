@@ -33,14 +33,18 @@ import com.unes.projecttracker.ui.project.ProjectDetailScreen
 import com.unes.projecttracker.ui.project.ProjectDetailViewModel
 import com.unes.projecttracker.ui.project.ProjectFormDialog
 import com.unes.projecttracker.ui.project.ProjectListScreen
+import com.unes.projecttracker.ui.project.ProjectStatisticsScreen
+import com.unes.projecttracker.ui.project.ProjectStatisticsViewModel
 import com.unes.projecttracker.ui.project.ProjectViewModel
 
 object Screen {
     const val ProjectList = "project_list"
     const val ProjectDetail = "project_detail/{projectId}"
+    const val ProjectStatistics = "project_statistics/{projectId}"
     const val Categories = "categories"
     const val CategoryDetail = "categories/{categoryId}"
     fun projectDetail(projectId: String) = "project_detail/$projectId"
+    fun projectStatistics(projectId: String) = "project_statistics/$projectId"
     fun categoryDetail(categoryId: String) = "categories/$categoryId"
 }
 
@@ -170,9 +174,37 @@ fun AppNavigation(
                 onNavigateToCategories = {
                     navController.navigate(Screen.Categories)
                 },
+                onNavigateToStatistics = {
+                    navController.navigate(Screen.projectStatistics(projectId))
+                },
                 onExportProjectClick = { uri ->
                     detailViewModel.exportProject(context, uri)
                 }
+            )
+        }
+
+        composable(
+            route = Screen.ProjectStatistics,
+            arguments = listOf(
+                navArgument("projectId") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val projectId = backStackEntry.arguments?.getString("projectId") ?: ""
+            val database = remember { AppDatabase.getDatabase(context) }
+
+            val statsViewModel: ProjectStatisticsViewModel = viewModel(
+                key = projectId,
+                factory = ProjectStatisticsViewModel.Factory(
+                    projectId = projectId,
+                    projectRepository = ProjectRepository(database.projectDao()),
+                    expenseRepository = ExpenseRepository(database.expenseDao())
+                )
+            )
+            val statsUiState by statsViewModel.uiState.collectAsStateWithLifecycle()
+
+            ProjectStatisticsScreen(
+                uiState = statsUiState,
+                onBackClick = { navController.popBackStack() }
             )
         }
 

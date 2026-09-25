@@ -98,6 +98,26 @@ class FakeExpenseDaoForBackup : ExpenseDao {
     override suspend fun getExpensesForProjectDirect(projectId: String): List<ExpenseEntity> =
         expensesMap.values.filter { it.projectId == projectId }
     override suspend fun getAllExpensesDirect(): List<ExpenseEntity> = expensesMap.values.toList()
+
+    override fun getSummaryStatsForProject(projectId: String): Flow<com.unes.projecttracker.data.local.ProjectSummaryStatsEntity> {
+        val exps = expensesMap.values.filter { it.projectId == projectId }
+        val sum = exps.sumOf { it.amount }
+        val max = exps.maxOfOrNull { it.amount } ?: 0L
+        return MutableStateFlow(com.unes.projecttracker.data.local.ProjectSummaryStatsEntity(sum, exps.size, max))
+    }
+
+    override suspend fun getSummaryStatsForProjectDirect(projectId: String): com.unes.projecttracker.data.local.ProjectSummaryStatsEntity {
+        val exps = expensesMap.values.filter { it.projectId == projectId }
+        val sum = exps.sumOf { it.amount }
+        val max = exps.maxOfOrNull { it.amount } ?: 0L
+        return com.unes.projecttracker.data.local.ProjectSummaryStatsEntity(sum, exps.size, max)
+    }
+
+    override fun getCategorySpendingForProject(projectId: String): Flow<List<com.unes.projecttracker.data.local.CategorySpendingEntity>> =
+        MutableStateFlow(emptyList())
+
+    override suspend fun getCategorySpendingForProjectDirect(projectId: String): List<com.unes.projecttracker.data.local.CategorySpendingEntity> =
+        emptyList()
 }
 
 class BackupRepositoryTest {
