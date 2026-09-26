@@ -1021,7 +1021,20 @@ handful of categories for the project's current work.
   recently used, since they're already excluded from new selection
   elsewhere.
 
-Status: NOT STARTED
+Status: DONE
+
+### 7.4 — Custom app launcher icon
+
+The app currently uses the default Android launcher icon. Replace it with
+a custom icon matching the app's identity.
+
+- Icon concept: a Material Symbol (e.g. Payments / Receipt Long /
+  Construction) in white, on a solid background using the app's primary
+  theme color.
+- Generated via Android Studio's Image Asset wizard (adaptive + legacy),
+  not hand-written XML, to guarantee correct output at every density.
+
+Status: DONE (manual step via Android Studio Image Asset wizard)
 
 ---
 
