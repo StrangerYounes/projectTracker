@@ -127,9 +127,29 @@ class ExpenseRepositoryTest {
             filterCategories: Boolean,
             categoryIds: List<String>
         ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
+
+        var recentCategoryIdsResult: List<String> = emptyList()
+        override suspend fun getRecentCategoryIdsForProjectDirect(projectId: String, limit: Int): List<String> {
+            return recentCategoryIdsResult
+        }
     }
 
     private val repository = ExpenseRepository(fakeExpenseDao)
+
+    @Test
+    fun getRecentCategoryIdsForProject_returnsCorrectIds() = runTest {
+        fakeExpenseDao.recentCategoryIdsResult = listOf("c1", "c2", "c3")
+        val ids = repository.getRecentCategoryIdsForProject("project-1", 5)
+        assertEquals(listOf("c1", "c2", "c3"), ids)
+    }
+
+    @Test
+    fun getRecentCategoryIdsForProject_handlesFewerThanTwo() = runTest {
+        fakeExpenseDao.recentCategoryIdsResult = listOf("c1")
+        val ids = repository.getRecentCategoryIdsForProject("project-1", 5)
+        assertEquals(1, ids.size)
+        assertEquals(listOf("c1"), ids)
+    }
 
     @Test
     fun getTotalSpentForProject_returnsCorrectSum() = runTest {

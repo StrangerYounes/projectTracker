@@ -348,6 +348,7 @@ fun ProjectDetailScreen(
         ExpenseFormDialog(
             expenseToEdit = uiState.expenseToEdit,
             categories = uiState.categories,
+            recentCategories = uiState.recentCategories,
             amountInput = uiState.amountInput,
             expenseDateEpochDay = uiState.expenseDateEpochDay,
             selectedCategory = uiState.selectedCategory,

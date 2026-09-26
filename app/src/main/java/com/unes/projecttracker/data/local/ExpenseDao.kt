@@ -25,6 +25,17 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses ORDER BY expenseDate DESC")
     suspend fun getAllExpensesDirect(): List<ExpenseEntity>
 
+    @Query("""
+        SELECT e.categoryId 
+        FROM expenses e 
+        JOIN categories c ON e.categoryId = c.id 
+        WHERE e.projectId = :projectId AND c.isArchived = 0 
+        GROUP BY e.categoryId 
+        ORDER BY MAX(e.expenseDate) DESC, MAX(e.createdAt) DESC 
+        LIMIT :limit
+    """)
+    suspend fun getRecentCategoryIdsForProjectDirect(projectId: String, limit: Int = 5): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExpense(expense: ExpenseEntity)
 

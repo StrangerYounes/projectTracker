@@ -162,4 +162,14 @@ class ExpenseRepository(private val expenseDao: ExpenseDao) {
     suspend fun deleteExpense(id: String) {
         expenseDao.deleteExpenseById(id)
     }
+
+    suspend fun getRecentCategoryIdsForProject(projectId: String, limit: Int = 5): List<String> {
+        return expenseDao.getRecentCategoryIdsForProjectDirect(projectId, limit)
+    }
+
+    fun getRecentCategoryIdsForProjectFlow(projectId: String, limit: Int = 5): Flow<List<String>> {
+        return expenseDao.getExpensesForProject(projectId).map {
+            expenseDao.getRecentCategoryIdsForProjectDirect(projectId, limit)
+        }
+    }
 }

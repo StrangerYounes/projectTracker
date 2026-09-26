@@ -57,6 +57,7 @@ import com.unes.projecttracker.ui.util.IconRegistry
 fun ExpenseFormDialog(
     expenseToEdit: Expense?,
     categories: List<Category>,
+    recentCategories: List<Category> = emptyList(),
     amountInput: String,
     expenseDateEpochDay: Long,
     selectedCategory: Category?,
@@ -220,6 +221,63 @@ fun ExpenseFormDialog(
                         expanded = categoryExpanded,
                         onDismissRequest = { categoryExpanded = false }
                     ) {
+                        if (recentCategories.size >= 2) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Recent",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                onClick = {},
+                                enabled = false
+                            )
+                            recentCategories.forEach { category ->
+                                val iconVector = IconRegistry.getIcon(category.iconIdentifier)
+                                val color = ColorPalette.parseColor(category.iconColor)
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(color.copy(alpha = 0.2f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = iconVector,
+                                                    contentDescription = category.name,
+                                                    tint = color,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                            Text(category.name)
+                                        }
+                                    },
+                                    onClick = {
+                                        onCategorySelected(category)
+                                        categoryExpanded = false
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "All Categories",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                onClick = {},
+                                enabled = false
+                            )
+                        }
+
                         val availableCategories = categories.filter { !it.isArchived || it.id == selectedCategory?.id }
                         availableCategories.forEach { category ->
                             val iconVector = IconRegistry.getIcon(category.iconIdentifier)

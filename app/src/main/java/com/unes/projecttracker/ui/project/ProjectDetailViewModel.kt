@@ -34,6 +34,7 @@ data class ProjectDetailUiState(
     val expenses: List<Expense> = emptyList(),
     val totalSpent: Long = 0L,
     val categories: List<Category> = emptyList(),
+    val recentCategories: List<Category> = emptyList(),
     val isAddEditExpenseDialogOpen: Boolean = false,
     val expenseToEdit: Expense? = null,
     val amountInput: String = "",
@@ -65,8 +66,9 @@ class ProjectDetailViewModel(
                 projectRepository.getProject(projectId),
                 expenseRepository.getExpensesForProject(projectId),
                 expenseRepository.getTotalSpentForProject(projectId),
-                categoryRepository.getCategories(includeArchived = true)
-            ) { project, expenses, totalSpent, categories ->
+                categoryRepository.getCategories(includeArchived = true),
+                expenseRepository.getRecentCategoryIdsForProjectFlow(projectId, 5)
+            ) { project, expenses, totalSpent, categories, recentCategoryIds ->
                 val currentState = _uiState.value
                 val updatedSelectedCategory = if (currentState.selectedCategory != null) {
                     categories.find { it.id == currentState.selectedCategory.id } ?: currentState.selectedCategory
@@ -79,12 +81,17 @@ class ProjectDetailViewModel(
                     null
                 }
 
+                val recentCategories = recentCategoryIds.mapNotNull { id ->
+                    categories.find { it.id == id && !it.isArchived }
+                }
+
                 ProjectDetailUiState(
                     isLoading = false,
                     project = project,
                     expenses = expenses,
                     totalSpent = totalSpent,
                     categories = categories,
+                    recentCategories = recentCategories,
                     isAddEditExpenseDialogOpen = currentState.isAddEditExpenseDialogOpen,
                     expenseToEdit = currentState.expenseToEdit,
                     amountInput = currentState.amountInput,

@@ -37,6 +37,8 @@ class FakeExpenseDao : ExpenseDao {
 
     override suspend fun getAllExpensesDirect(): List<ExpenseEntity> = emptyList()
 
+    override suspend fun getRecentCategoryIdsForProjectDirect(projectId: String, limit: Int): List<String> = emptyList()
+
     override suspend fun insertExpense(expense: ExpenseEntity) {}
 
     override suspend fun updateExpense(expense: ExpenseEntity) {}

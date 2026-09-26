@@ -1001,6 +1001,28 @@ Status: DONE
 
 Status: DONE
 
+### 7.3 — Recently-used categories in the category picker
+
+The category picker in the expense form always shows the full category
+grid/list in a fixed order, even though most usage is dominated by a
+handful of categories for the project's current work.
+
+- Show a small "Recent" row/section at the top of the category picker,
+  based on the categories most recently used in expenses for the current
+  project, before the full alphabetical/default list.
+- Recency is derived from existing expense data (most recent expenseDate
+  or createdAt per category for this project) — no new database table or
+  schema change needed.
+- If the project has no expenses yet, or fewer than a few, skip the
+  Recent section entirely rather than showing an empty or sparse one.
+- Selecting a category from Recent behaves identically to selecting it
+  from the full list.
+- Archived categories are never shown in Recent, even if they were
+  recently used, since they're already excluded from new selection
+  elsewhere.
+
+Status: NOT STARTED
+
 ---
 
 # 28. Current Development Rule

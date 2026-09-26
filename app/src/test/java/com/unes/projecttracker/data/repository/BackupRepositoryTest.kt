@@ -98,6 +98,7 @@ class FakeExpenseDaoForBackup : ExpenseDao {
     override suspend fun getExpensesForProjectDirect(projectId: String): List<ExpenseEntity> =
         expensesMap.values.filter { it.projectId == projectId }
     override suspend fun getAllExpensesDirect(): List<ExpenseEntity> = expensesMap.values.toList()
+    override suspend fun getRecentCategoryIdsForProjectDirect(projectId: String, limit: Int): List<String> = emptyList()
 
     override fun getSummaryStatsForProject(
         projectId: String,
