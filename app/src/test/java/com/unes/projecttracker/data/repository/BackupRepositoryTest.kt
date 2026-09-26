@@ -99,25 +99,113 @@ class FakeExpenseDaoForBackup : ExpenseDao {
         expensesMap.values.filter { it.projectId == projectId }
     override suspend fun getAllExpensesDirect(): List<ExpenseEntity> = expensesMap.values.toList()
 
-    override fun getSummaryStatsForProject(projectId: String): Flow<com.unes.projecttracker.data.local.ProjectSummaryStatsEntity> {
+    override fun getSummaryStatsForProject(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): Flow<com.unes.projecttracker.data.local.ProjectSummaryStatsEntity> {
         val exps = expensesMap.values.filter { it.projectId == projectId }
         val sum = exps.sumOf { it.amount }
         val max = exps.maxOfOrNull { it.amount } ?: 0L
         return MutableStateFlow(com.unes.projecttracker.data.local.ProjectSummaryStatsEntity(sum, exps.size, max))
     }
 
-    override suspend fun getSummaryStatsForProjectDirect(projectId: String): com.unes.projecttracker.data.local.ProjectSummaryStatsEntity {
+    override suspend fun getSummaryStatsForProjectDirect(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): com.unes.projecttracker.data.local.ProjectSummaryStatsEntity {
         val exps = expensesMap.values.filter { it.projectId == projectId }
         val sum = exps.sumOf { it.amount }
         val max = exps.maxOfOrNull { it.amount } ?: 0L
         return com.unes.projecttracker.data.local.ProjectSummaryStatsEntity(sum, exps.size, max)
     }
 
-    override fun getCategorySpendingForProject(projectId: String): Flow<List<com.unes.projecttracker.data.local.CategorySpendingEntity>> =
+    override fun getCategorySpendingForProject(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): Flow<List<com.unes.projecttracker.data.local.CategorySpendingEntity>> =
         MutableStateFlow(emptyList())
 
-    override suspend fun getCategorySpendingForProjectDirect(projectId: String): List<com.unes.projecttracker.data.local.CategorySpendingEntity> =
+    override suspend fun getCategorySpendingForProjectDirect(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): List<com.unes.projecttracker.data.local.CategorySpendingEntity> =
         emptyList()
+
+    override fun getSpendingByDayForProject(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): Flow<List<com.unes.projecttracker.data.local.SpendingOverTimeEntity>> = MutableStateFlow(emptyList())
+
+    override suspend fun getSpendingByDayForProjectDirect(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
+
+    override fun getSpendingByWeekForProject(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): Flow<List<com.unes.projecttracker.data.local.SpendingOverTimeEntity>> = MutableStateFlow(emptyList())
+
+    override suspend fun getSpendingByWeekForProjectDirect(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
+
+    override fun getSpendingByMonthForProject(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): Flow<List<com.unes.projecttracker.data.local.SpendingOverTimeEntity>> = MutableStateFlow(emptyList())
+
+    override suspend fun getSpendingByMonthForProjectDirect(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
+
+    override fun getSpendingByYearForProject(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): Flow<List<com.unes.projecttracker.data.local.SpendingOverTimeEntity>> = MutableStateFlow(emptyList())
+
+    override suspend fun getSpendingByYearForProjectDirect(
+        projectId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
 }
 
 class BackupRepositoryTest {

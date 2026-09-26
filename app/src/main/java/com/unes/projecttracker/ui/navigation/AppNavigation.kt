@@ -197,14 +197,22 @@ fun AppNavigation(
                 factory = ProjectStatisticsViewModel.Factory(
                     projectId = projectId,
                     projectRepository = ProjectRepository(database.projectDao()),
-                    expenseRepository = ExpenseRepository(database.expenseDao())
+                    expenseRepository = ExpenseRepository(database.expenseDao()),
+                    categoryRepository = CategoryRepository(database.categoryDao())
                 )
             )
             val statsUiState by statsViewModel.uiState.collectAsStateWithLifecycle()
 
             ProjectStatisticsScreen(
                 uiState = statsUiState,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                onSetTimeGrouping = { statsViewModel.setTimeGrouping(it) },
+                onOpenFilterSheet = { statsViewModel.openFilterSheet(it) },
+                onCloseFilterSheet = { statsViewModel.closeFilterSheet() },
+                onSetDateRange = { start, end -> statsViewModel.setDateRange(start, end) },
+                onToggleCategorySelection = { statsViewModel.toggleCategorySelection(it) },
+                onClearCategories = { statsViewModel.clearCategories() },
+                onClearFilters = { statsViewModel.clearFilters() }
             )
         }
 

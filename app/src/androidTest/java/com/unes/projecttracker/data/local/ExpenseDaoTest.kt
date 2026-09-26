@@ -120,4 +120,108 @@ class ExpenseDaoTest {
         val categorySpending = expenseDao.getCategorySpendingForProject("p0").first()
         assertTrue(categorySpending.isEmpty())
     }
+
+    @Test
+    fun timeGrouping_dayWeekMonthYear_andYearBoundary() = runBlocking {
+        val now = System.currentTimeMillis()
+        val project = ProjectEntity("p1", "Time Grouping Test", null, "USD", now, now)
+        projectDao.insertProject(project)
+
+        val cat = CategoryEntity("c1", "General", "category", "#FF6200EE", now, now, false)
+        categoryDao.insertCategory(cat)
+
+        // Epoch days:
+        // Dec 30, 2025 = 20452
+        // Dec 31, 2025 = 20453
+        // Jan 1, 2026  = 20454
+        // Feb 28, 2026 = 20512
+        expenseDao.insertExpense(ExpenseEntity("e1", "p1", 1000L, 20452L, "c1", null, null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e2", "p1", 1500L, 20453L, "c1", null, null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e3", "p1", 2000L, 20454L, "c1", null, null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e4", "p1", 3000L, 20512L, "c1", null, null, now, now))
+
+        // DAY grouping
+        val byDay = expenseDao.getSpendingByDayForProject("p1").first()
+        assertEquals(4, byDay.size)
+        assertEquals("2025-12-30", byDay[0].periodKey)
+        assertEquals(1000L, byDay[0].totalSpent)
+
+        // MONTH grouping
+        val byMonth = expenseDao.getSpendingByMonthForProject("p1").first()
+        assertEquals(3, byMonth.size)
+        assertEquals("2025-12", byMonth[0].periodKey)
+        assertEquals(2500L, byMonth[0].totalSpent) // 1000 + 1500
+        assertEquals("2026-01", byMonth[1].periodKey)
+        assertEquals(2000L, byMonth[1].totalSpent)
+        assertEquals("2026-02", byMonth[2].periodKey)
+        assertEquals(3000L, byMonth[2].totalSpent)
+
+        // YEAR grouping across year boundary
+        val byYear = expenseDao.getSpendingByYearForProject("p1").first()
+        assertEquals(2, byYear.size)
+        assertEquals("2025", byYear[0].periodKey)
+        assertEquals(2500L, byYear[0].totalSpent)
+        assertEquals("2026", byYear[1].periodKey)
+        assertEquals(5000L, byYear[1].totalSpent) // 2000 + 3000
+    }
+
+    @Test
+    fun filtering_dateRange_category_combined_andNoResults() = runBlocking {
+        val now = System.currentTimeMillis()
+        val project = ProjectEntity("p1", "Filtering Test", null, "USD", now, now)
+        projectDao.insertProject(project)
+
+        val cat1 = CategoryEntity("c1", "Materials", "construction", "#FF6200EE", now, now, false)
+        val cat2 = CategoryEntity("c2", "Labor", "group", "#FF3700B3", now, now, false)
+        categoryDao.insertCategory(cat1)
+        categoryDao.insertCategory(cat2)
+
+        // Expenses at epoch days:
+        // e1: day 100, cat1, $10
+        // e2: day 200, cat1, $20
+        // e3: day 200, cat2, $30
+        // e4: day 300, cat2, $40
+        expenseDao.insertExpense(ExpenseEntity("e1", "p1", 1000L, 100L, "c1", null, null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e2", "p1", 2000L, 200L, "c1", null, null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e3", "p1", 3000L, 200L, "c2", null, null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e4", "p1", 4000L, 300L, "c2", null, null, now, now))
+
+        // Date range only (days 150 to 250)
+        val dateFilteredStats = expenseDao.getSummaryStatsForProject(
+            projectId = "p1",
+            startDate = 150L,
+            endDate = 250L
+        ).first()
+        assertEquals(5000L, dateFilteredStats.totalSpent) // e2 ($20) + e3 ($30)
+        assertEquals(2, dateFilteredStats.count)
+
+        // Category only (c1)
+        val catFilteredStats = expenseDao.getSummaryStatsForProject(
+            projectId = "p1",
+            filterCategories = true,
+            categoryIds = listOf("c1")
+        ).first()
+        assertEquals(3000L, catFilteredStats.totalSpent) // e1 ($10) + e2 ($20)
+        assertEquals(2, catFilteredStats.count)
+
+        // Combined (days 150 to 250 AND cat1)
+        val combinedStats = expenseDao.getSummaryStatsForProject(
+            projectId = "p1",
+            startDate = 150L,
+            endDate = 250L,
+            filterCategories = true,
+            categoryIds = listOf("c1")
+        ).first()
+        assertEquals(2000L, combinedStats.totalSpent) // e2 ($20) only
+        assertEquals(1, combinedStats.count)
+
+        // Filter combination producing NO results (days 500 to 600)
+        val noResultStats = expenseDao.getSummaryStatsForProject(
+            projectId = "p1",
+            startDate = 500L,
+            endDate = 600L
+        ).first()
+        assertEquals(0L, noResultStats.totalSpent)
+        assertEquals(0, noResultStats.count)
+    }
 }

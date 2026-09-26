@@ -15,7 +15,7 @@ import java.util.UUID
         SubcategoryEntity::class,
         ExpenseEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -94,7 +94,60 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private fun seedDefaultCategories(database: SupportSQLiteDatabase) {
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                val duplicatesQuery = """
+                    SELECT name, MIN(id) AS kept_id, MIN(isArchived) AS min_archived
+                    FROM categories
+                    GROUP BY name
+                    HAVING COUNT(*) > 1
+                """.trimIndent()
+
+                val duplicatesToProcess = mutableListOf<Triple<String, String, Int>>()
+                database.query(duplicatesQuery).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(0)
+                        val keptId = cursor.getString(1)
+                        val minArchived = cursor.getInt(2)
+                        duplicatesToProcess.add(Triple(name, keptId, minArchived))
+                    }
+                }
+
+                for ((name, keptId, minArchived) in duplicatesToProcess) {
+                    database.execSQL(
+                        "UPDATE categories SET isArchived = ? WHERE id = ?",
+                        arrayOf(minArchived, keptId)
+                    )
+
+                    val dupIds = mutableListOf<String>()
+                    database.query(
+                        "SELECT id FROM categories WHERE name = ? AND id != ?",
+                        arrayOf(name, keptId)
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            dupIds.add(cursor.getString(0))
+                        }
+                    }
+
+                    for (dupId in dupIds) {
+                        database.execSQL(
+                            "UPDATE subcategories SET categoryId = ? WHERE categoryId = ?",
+                            arrayOf(keptId, dupId)
+                        )
+                        database.execSQL(
+                            "UPDATE expenses SET categoryId = ? WHERE categoryId = ?",
+                            arrayOf(keptId, dupId)
+                        )
+                        database.execSQL(
+                            "DELETE FROM categories WHERE id = ?",
+                            arrayOf(dupId)
+                        )
+                    }
+                }
+            }
+        }
+
+        internal fun seedDefaultCategories(database: SupportSQLiteDatabase) {
             val now = System.currentTimeMillis()
             val defaultCategories = listOf(
                 Triple("Materials", "construction", "#FF6200EE"),
@@ -110,11 +163,20 @@ abstract class AppDatabase : RoomDatabase() {
             )
 
             for ((name, icon, color) in defaultCategories) {
-                val id = UUID.randomUUID().toString()
-                database.execSQL(
-                    "INSERT OR IGNORE INTO categories (id, name, iconIdentifier, iconColor, createdAt, updatedAt, isArchived) VALUES (?, ?, ?, ?, ?, ?, 0)",
-                    arrayOf(id, name, icon, color, now, now)
-                )
+                val exists = database.query(
+                    "SELECT 1 FROM categories WHERE name = ?",
+                    arrayOf(name)
+                ).use { cursor ->
+                    cursor.moveToFirst()
+                }
+
+                if (!exists) {
+                    val id = UUID.randomUUID().toString()
+                    database.execSQL(
+                        "INSERT INTO categories (id, name, iconIdentifier, iconColor, createdAt, updatedAt, isArchived) VALUES (?, ?, ?, ?, ?, ?, 0)",
+                        arrayOf(id, name, icon, color, now, now)
+                    )
+                }
             }
         }
 
@@ -125,7 +187,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "project_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

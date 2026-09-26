@@ -5,6 +5,8 @@ import com.unes.projecttracker.data.local.ExpenseEntity
 import com.unes.projecttracker.data.model.CategorySpending
 import com.unes.projecttracker.data.model.Expense
 import com.unes.projecttracker.data.model.ProjectSummaryStats
+import com.unes.projecttracker.data.model.SpendingOverTimePoint
+import com.unes.projecttracker.data.model.TimeGrouping
 import com.unes.projecttracker.data.model.toDomainModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,15 +26,85 @@ class ExpenseRepository(private val expenseDao: ExpenseDao) {
         }
     }
 
-    fun getSummaryStatsForProject(projectId: String): Flow<ProjectSummaryStats> {
-        return expenseDao.getSummaryStatsForProject(projectId).map { entity ->
+    fun getSummaryStatsForProject(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        categoryIds: Set<String>? = null
+    ): Flow<ProjectSummaryStats> {
+        val filterCategories = !categoryIds.isNullOrEmpty()
+        val catList = categoryIds?.toList() ?: emptyList()
+        return expenseDao.getSummaryStatsForProject(
+            projectId = projectId,
+            startDate = startDate,
+            endDate = endDate,
+            filterCategories = filterCategories,
+            categoryIds = catList
+        ).map { entity ->
             entity.toDomainModel()
         }
     }
 
-    fun getCategorySpendingForProject(projectId: String): Flow<List<CategorySpending>> {
-        return expenseDao.getCategorySpendingForProject(projectId).map { entities ->
+    fun getCategorySpendingForProject(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        categoryIds: Set<String>? = null
+    ): Flow<List<CategorySpending>> {
+        val filterCategories = !categoryIds.isNullOrEmpty()
+        val catList = categoryIds?.toList() ?: emptyList()
+        return expenseDao.getCategorySpendingForProject(
+            projectId = projectId,
+            startDate = startDate,
+            endDate = endDate,
+            filterCategories = filterCategories,
+            categoryIds = catList
+        ).map { entities ->
             entities.map { it.toDomainModel() }
+        }
+    }
+
+    fun getSpendingOverTimeForProject(
+        projectId: String,
+        grouping: TimeGrouping,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        categoryIds: Set<String>? = null
+    ): Flow<List<SpendingOverTimePoint>> {
+        val filterCategories = !categoryIds.isNullOrEmpty()
+        val catList = categoryIds?.toList() ?: emptyList()
+        val flow = when (grouping) {
+            TimeGrouping.DAY -> expenseDao.getSpendingByDayForProject(
+                projectId = projectId,
+                startDate = startDate,
+                endDate = endDate,
+                filterCategories = filterCategories,
+                categoryIds = catList
+            )
+            TimeGrouping.WEEK -> expenseDao.getSpendingByWeekForProject(
+                projectId = projectId,
+                startDate = startDate,
+                endDate = endDate,
+                filterCategories = filterCategories,
+                categoryIds = catList
+            )
+            TimeGrouping.MONTH -> expenseDao.getSpendingByMonthForProject(
+                projectId = projectId,
+                startDate = startDate,
+                endDate = endDate,
+                filterCategories = filterCategories,
+                categoryIds = catList
+            )
+            TimeGrouping.YEAR -> expenseDao.getSpendingByYearForProject(
+                projectId = projectId,
+                startDate = startDate,
+                endDate = endDate,
+                filterCategories = filterCategories,
+                categoryIds = catList
+            )
+        }
+        return flow.map { entities ->
+            entities.map { it.toDomainModel(grouping) }
         }
     }
 

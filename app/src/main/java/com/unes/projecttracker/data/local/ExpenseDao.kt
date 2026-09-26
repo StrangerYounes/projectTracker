@@ -47,8 +47,17 @@ interface ExpenseDao {
             COALESCE(MAX(amount), 0) AS maxExpense
         FROM expenses
         WHERE projectId = :projectId
+          AND (:startDate IS NULL OR expenseDate >= :startDate)
+          AND (:endDate IS NULL OR expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR categoryId IN (:categoryIds))
     """)
-    fun getSummaryStatsForProject(projectId: String): Flow<ProjectSummaryStatsEntity>
+    fun getSummaryStatsForProject(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): Flow<ProjectSummaryStatsEntity>
 
     @Query("""
         SELECT 
@@ -57,8 +66,17 @@ interface ExpenseDao {
             COALESCE(MAX(amount), 0) AS maxExpense
         FROM expenses
         WHERE projectId = :projectId
+          AND (:startDate IS NULL OR expenseDate >= :startDate)
+          AND (:endDate IS NULL OR expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR categoryId IN (:categoryIds))
     """)
-    suspend fun getSummaryStatsForProjectDirect(projectId: String): ProjectSummaryStatsEntity
+    suspend fun getSummaryStatsForProjectDirect(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): ProjectSummaryStatsEntity
 
     @Query("""
         SELECT 
@@ -71,10 +89,19 @@ interface ExpenseDao {
         FROM expenses e
         LEFT JOIN categories c ON e.categoryId = c.id
         WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
         GROUP BY e.categoryId, c.name, c.iconIdentifier, c.iconColor, c.isArchived
         ORDER BY totalSpent DESC
     """)
-    fun getCategorySpendingForProject(projectId: String): Flow<List<CategorySpendingEntity>>
+    fun getCategorySpendingForProject(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): Flow<List<CategorySpendingEntity>>
 
     @Query("""
         SELECT 
@@ -87,8 +114,185 @@ interface ExpenseDao {
         FROM expenses e
         LEFT JOIN categories c ON e.categoryId = c.id
         WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
         GROUP BY e.categoryId, c.name, c.iconIdentifier, c.iconColor, c.isArchived
         ORDER BY totalSpent DESC
     """)
-    suspend fun getCategorySpendingForProjectDirect(projectId: String): List<CategorySpendingEntity>
+    suspend fun getCategorySpendingForProjectDirect(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): List<CategorySpendingEntity>
+
+    @Query("""
+        SELECT 
+            strftime('%Y-%m-%d', e.expenseDate * 86400, 'unixepoch') AS periodKey,
+            MIN(e.expenseDate) AS minEpochDay,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY periodKey
+        ORDER BY minEpochDay ASC
+    """)
+    fun getSpendingByDayForProject(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): Flow<List<SpendingOverTimeEntity>>
+
+    @Query("""
+        SELECT 
+            strftime('%Y-%m-%d', e.expenseDate * 86400, 'unixepoch') AS periodKey,
+            MIN(e.expenseDate) AS minEpochDay,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY periodKey
+        ORDER BY minEpochDay ASC
+    """)
+    suspend fun getSpendingByDayForProjectDirect(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): List<SpendingOverTimeEntity>
+
+    @Query("""
+        SELECT 
+            strftime('%Y-%W', e.expenseDate * 86400, 'unixepoch') AS periodKey,
+            MIN(e.expenseDate) AS minEpochDay,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY periodKey
+        ORDER BY minEpochDay ASC
+    """)
+    fun getSpendingByWeekForProject(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): Flow<List<SpendingOverTimeEntity>>
+
+    @Query("""
+        SELECT 
+            strftime('%Y-%W', e.expenseDate * 86400, 'unixepoch') AS periodKey,
+            MIN(e.expenseDate) AS minEpochDay,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY periodKey
+        ORDER BY minEpochDay ASC
+    """)
+    suspend fun getSpendingByWeekForProjectDirect(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): List<SpendingOverTimeEntity>
+
+    @Query("""
+        SELECT 
+            strftime('%Y-%m', e.expenseDate * 86400, 'unixepoch') AS periodKey,
+            MIN(e.expenseDate) AS minEpochDay,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY periodKey
+        ORDER BY minEpochDay ASC
+    """)
+    fun getSpendingByMonthForProject(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): Flow<List<SpendingOverTimeEntity>>
+
+    @Query("""
+        SELECT 
+            strftime('%Y-%m', e.expenseDate * 86400, 'unixepoch') AS periodKey,
+            MIN(e.expenseDate) AS minEpochDay,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY periodKey
+        ORDER BY minEpochDay ASC
+    """)
+    suspend fun getSpendingByMonthForProjectDirect(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): List<SpendingOverTimeEntity>
+
+    @Query("""
+        SELECT 
+            strftime('%Y', e.expenseDate * 86400, 'unixepoch') AS periodKey,
+            MIN(e.expenseDate) AS minEpochDay,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY periodKey
+        ORDER BY minEpochDay ASC
+    """)
+    fun getSpendingByYearForProject(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): Flow<List<SpendingOverTimeEntity>>
+
+    @Query("""
+        SELECT 
+            strftime('%Y', e.expenseDate * 86400, 'unixepoch') AS periodKey,
+            MIN(e.expenseDate) AS minEpochDay,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        WHERE e.projectId = :projectId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY periodKey
+        ORDER BY minEpochDay ASC
+    """)
+    suspend fun getSpendingByYearForProjectDirect(
+        projectId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): List<SpendingOverTimeEntity>
 }

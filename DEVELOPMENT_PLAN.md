@@ -950,7 +950,7 @@ This phase should focus on making the application feel finished.
 
 ## Phase 6 — Statistics
 
-Status: NOT STARTED
+Status: COMPLETE
 
 Implement:
 
@@ -967,6 +967,31 @@ Implement:
 - Appropriate charts
 
 Do not begin this phase until the core expense tracker is stable.
+
+
+## Phase 7 — Refinements
+
+Status: NOT STARTED
+
+This phase holds smaller improvements identified after the original six
+phases were completed. Unlike Phases 1-6, this phase is not implemented
+in one pass — each item below is its own prompt/session, and items may be
+added here over time as new ideas come up.
+
+### 7.1 — Icon picker search and grid
+
+The icon picker (used when creating/editing a category or subcategory)
+currently shows icons in a single scrollable row, which is hard to browse.
+
+- Change it to a multi-column grid so many icons are visible at once.
+- Add a search field above the grid that filters icons by name/keyword
+  (e.g. typing "electrical" shows the bolt/plug/wire icons).
+- Each icon in the registry needs one or more searchable keywords, not
+  just its identifier (e.g. the bolt icon: "electrical", "bolt", "power").
+- No new icons are being added — same curated set from Phase 3, just a
+  better way to find them.
+
+Status: NOT STARTED
 
 ---
 

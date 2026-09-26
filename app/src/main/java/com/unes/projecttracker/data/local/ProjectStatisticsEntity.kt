@@ -14,3 +14,10 @@ data class CategorySpendingEntity(
     val categoryIsArchived: Boolean,
     val totalSpent: Long
 )
+
+data class SpendingOverTimeEntity(
+    val periodKey: String,
+    val minEpochDay: Long,
+    val totalSpent: Long
+)
+

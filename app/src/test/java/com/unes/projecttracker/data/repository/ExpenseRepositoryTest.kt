@@ -32,10 +32,101 @@ class ExpenseRepositoryTest {
         override suspend fun deleteExpenseById(id: String) {}
         override fun getTotalSpentForProject(projectId: String): Flow<Long?> = flowOf(totalSpent)
 
-        override fun getSummaryStatsForProject(projectId: String): Flow<ProjectSummaryStatsEntity> = flowOf(summaryStatsEntity)
-        override suspend fun getSummaryStatsForProjectDirect(projectId: String): ProjectSummaryStatsEntity = summaryStatsEntity
-        override fun getCategorySpendingForProject(projectId: String): Flow<List<CategorySpendingEntity>> = flowOf(categorySpendingList)
-        override suspend fun getCategorySpendingForProjectDirect(projectId: String): List<CategorySpendingEntity> = categorySpendingList
+        override fun getSummaryStatsForProject(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): Flow<ProjectSummaryStatsEntity> = flowOf(summaryStatsEntity)
+
+        override suspend fun getSummaryStatsForProjectDirect(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): ProjectSummaryStatsEntity = summaryStatsEntity
+
+        override fun getCategorySpendingForProject(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): Flow<List<CategorySpendingEntity>> = flowOf(categorySpendingList)
+
+        override suspend fun getCategorySpendingForProjectDirect(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): List<CategorySpendingEntity> = categorySpendingList
+
+        override fun getSpendingByDayForProject(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): Flow<List<com.unes.projecttracker.data.local.SpendingOverTimeEntity>> = flowOf(emptyList())
+
+        override suspend fun getSpendingByDayForProjectDirect(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
+
+        override fun getSpendingByWeekForProject(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): Flow<List<com.unes.projecttracker.data.local.SpendingOverTimeEntity>> = flowOf(emptyList())
+
+        override suspend fun getSpendingByWeekForProjectDirect(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
+
+        override fun getSpendingByMonthForProject(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): Flow<List<com.unes.projecttracker.data.local.SpendingOverTimeEntity>> = flowOf(emptyList())
+
+        override suspend fun getSpendingByMonthForProjectDirect(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
+
+        override fun getSpendingByYearForProject(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): Flow<List<com.unes.projecttracker.data.local.SpendingOverTimeEntity>> = flowOf(emptyList())
+
+        override suspend fun getSpendingByYearForProjectDirect(
+            projectId: String,
+            startDate: Long?,
+            endDate: Long?,
+            filterCategories: Boolean,
+            categoryIds: List<String>
+        ): List<com.unes.projecttracker.data.local.SpendingOverTimeEntity> = emptyList()
     }
 
     private val repository = ExpenseRepository(fakeExpenseDao)
