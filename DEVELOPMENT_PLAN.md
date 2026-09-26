@@ -993,6 +993,14 @@ currently shows icons in a single scrollable row, which is hard to browse.
 
 Status: DONE
 
+### 7.2 — Expanded icon set for construction and trades
+
+- Add a meaningful set of new icons (27 icons) covering general construction/labor, specific trades (electrical, plumbing, carpentry, roofing), and renovation elements (foundation, flooring, fencing, landscaping, painting).
+- Tag each new icon with lowercase search keywords.
+- Update unit tests for icon registry and keyword search.
+
+Status: DONE
+
 ---
 
 # 28. Current Development Rule
