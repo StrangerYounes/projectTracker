@@ -8,92 +8,101 @@ import androidx.compose.ui.graphics.vector.ImageVector
 data class IconInfo(
     val identifier: String,
     val name: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val keywords: List<String> = emptyList()
+)
+
+private data class IconDefinition(
+    val identifier: String,
+    val vector: ImageVector,
+    val keywords: List<String>
 )
 
 object IconRegistry {
-    private val iconMap = mapOf(
-        "construction" to Icons.Default.Construction,
-        "build" to Icons.Default.Build,
-        "group" to Icons.Default.Group,
-        "directions_car" to Icons.Default.DirectionsCar,
-        "hotel" to Icons.Default.Hotel,
-        "restaurant" to Icons.Default.Restaurant,
-        "bolt" to Icons.Default.Bolt,
-        "handyman" to Icons.Default.Handyman,
-        "room_service" to Icons.Default.RoomService,
-        "category" to Icons.Default.Category,
-        "home" to Icons.Default.Home,
-        "shopping_cart" to Icons.Default.ShoppingCart,
-        "shopping_bag" to Icons.Default.ShoppingBag,
-        "medical_services" to Icons.Default.MedicalServices,
-        "flight" to Icons.Default.Flight,
-        "local_gas_station" to Icons.Default.LocalGasStation,
-        "school" to Icons.Default.School,
-        "pets" to Icons.Default.Pets,
-        "fitness_center" to Icons.Default.FitnessCenter,
-        "local_cafe" to Icons.Default.LocalCafe,
-        "smartphone" to Icons.Default.Smartphone,
-        "checkroom" to Icons.Default.Checkroom,
-        "computer" to Icons.Default.Computer,
-        "local_grocery_store" to Icons.Default.LocalGroceryStore,
-        "local_hospital" to Icons.Default.LocalHospital,
-        "local_pharmacy" to Icons.Default.LocalPharmacy,
-        "local_mall" to Icons.Default.LocalMall,
-        "park" to Icons.Default.Park,
-        "palette" to Icons.Default.Palette,
-        "brush" to Icons.Default.Brush,
-        "science" to Icons.Default.Science,
-        "sports_esports" to Icons.Default.SportsEsports,
-        "movie" to Icons.Default.Movie,
-        "music_note" to Icons.Default.MusicNote,
-        "receipt" to Icons.Default.Receipt,
-        "account_balance" to Icons.Default.AccountBalance,
-        "credit_card" to Icons.Default.CreditCard,
-        "savings" to Icons.Default.Savings,
-        "wallet" to Icons.Default.Wallet,
-        "attach_money" to Icons.Default.AttachMoney,
-        "lightbulb" to Icons.Default.Lightbulb,
-        "water_drop" to Icons.Default.WaterDrop,
-        "eco" to Icons.Default.Eco,
-        "child_care" to Icons.Default.ChildCare,
-        "card_giftcard" to Icons.Default.CardGiftcard,
-        "celebration" to Icons.Default.Celebration,
-        "cake" to Icons.Default.Cake,
-        "local_bar" to Icons.Default.LocalBar,
-        "liquor" to Icons.Default.Liquor,
-        "fastfood" to Icons.Default.Fastfood,
-        "bakery_dining" to Icons.Default.BakeryDining,
-        "lunch_dining" to Icons.Default.LunchDining,
-        "dinner_dining" to Icons.Default.DinnerDining,
-        "local_pizza" to Icons.Default.LocalPizza,
-        "flight_takeoff" to Icons.Default.FlightTakeoff,
-        "train" to Icons.Default.Train,
-        "directions_bus" to Icons.Default.DirectionsBus,
-        "directions_bike" to Icons.AutoMirrored.Filled.DirectionsBike,
-        "directions_walk" to Icons.AutoMirrored.Filled.DirectionsWalk,
-        "local_shipping" to Icons.Default.LocalShipping,
-        "warehouse" to Icons.Default.Warehouse,
-        "inventory" to Icons.Default.Inventory,
-        "assignment" to Icons.AutoMirrored.Filled.Assignment,
-        "description" to Icons.Default.Description,
-        "folder" to Icons.Default.Folder,
-        "label" to Icons.AutoMirrored.Filled.Label,
-        "bookmark" to Icons.Default.Bookmark,
-        "star" to Icons.Default.Star,
-        "favorite" to Icons.Default.Favorite,
-        "flag" to Icons.Default.Flag,
-        "settings" to Icons.Default.Settings,
-        "tune" to Icons.Default.Tune,
-        "hardware" to Icons.Default.Hardware,
-        "plumbing" to Icons.Default.Plumbing,
-        "electrical_services" to Icons.Default.ElectricalServices,
-        "cleaning_services" to Icons.Default.CleaningServices,
-        "security" to Icons.Default.Security,
-        "lock" to Icons.Default.Lock,
-        "shield" to Icons.Default.Shield,
-        "verified" to Icons.Default.Verified
+    private val iconDefinitions = listOf(
+        IconDefinition("construction", Icons.Default.Construction, listOf("construction", "building", "tools", "repair", "project")),
+        IconDefinition("build", Icons.Default.Build, listOf("build", "tools", "wrench", "repair", "construct")),
+        IconDefinition("group", Icons.Default.Group, listOf("group", "people", "team", "users", "community")),
+        IconDefinition("directions_car", Icons.Default.DirectionsCar, listOf("car", "vehicle", "transport", "drive", "automobile")),
+        IconDefinition("hotel", Icons.Default.Hotel, listOf("hotel", "stay", "lodging", "accommodation", "bed")),
+        IconDefinition("restaurant", Icons.Default.Restaurant, listOf("restaurant", "food", "dining", "eat", "meal")),
+        IconDefinition("bolt", Icons.Default.Bolt, listOf("bolt", "electrical", "power", "lightning", "energy")),
+        IconDefinition("handyman", Icons.Default.Handyman, listOf("handyman", "repair", "fix", "tools", "worker")),
+        IconDefinition("room_service", Icons.Default.RoomService, listOf("room service", "hotel", "service", "hospitality")),
+        IconDefinition("category", Icons.Default.Category, listOf("category", "general", "default", "other")),
+        IconDefinition("home", Icons.Default.Home, listOf("home", "house", "building", "residential")),
+        IconDefinition("shopping_cart", Icons.Default.ShoppingCart, listOf("shopping cart", "cart", "store", "buy", "shop")),
+        IconDefinition("shopping_bag", Icons.Default.ShoppingBag, listOf("shopping bag", "bag", "store", "buy", "shop")),
+        IconDefinition("medical_services", Icons.Default.MedicalServices, listOf("medical", "health", "doctor", "hospital", "medicine")),
+        IconDefinition("flight", Icons.Default.Flight, listOf("flight", "travel", "plane", "airplane", "trip")),
+        IconDefinition("local_gas_station", Icons.Default.LocalGasStation, listOf("gas", "fuel", "station", "petrol", "car")),
+        IconDefinition("school", Icons.Default.School, listOf("school", "education", "study", "learning", "university")),
+        IconDefinition("pets", Icons.Default.Pets, listOf("pets", "animals", "dog", "cat", "vet")),
+        IconDefinition("fitness_center", Icons.Default.FitnessCenter, listOf("fitness", "gym", "exercise", "workout", "sports")),
+        IconDefinition("local_cafe", Icons.Default.LocalCafe, listOf("cafe", "coffee", "tea", "drink", "restaurant")),
+        IconDefinition("smartphone", Icons.Default.Smartphone, listOf("smartphone", "phone", "mobile", "device", "tech")),
+        IconDefinition("checkroom", Icons.Default.Checkroom, listOf("checkroom", "clothing", "coat", "wardrobe", "fashion")),
+        IconDefinition("computer", Icons.Default.Computer, listOf("computer", "laptop", "pc", "tech", "work")),
+        IconDefinition("local_grocery_store", Icons.Default.LocalGroceryStore, listOf("grocery", "supermarket", "food", "store", "shop")),
+        IconDefinition("local_hospital", Icons.Default.LocalHospital, listOf("hospital", "medical", "health", "emergency")),
+        IconDefinition("local_pharmacy", Icons.Default.LocalPharmacy, listOf("pharmacy", "medicine", "drugstore", "health")),
+        IconDefinition("local_mall", Icons.Default.LocalMall, listOf("mall", "shopping", "store", "retail")),
+        IconDefinition("park", Icons.Default.Park, listOf("park", "nature", "tree", "outdoors", "green")),
+        IconDefinition("palette", Icons.Default.Palette, listOf("palette", "art", "color", "design", "paint")),
+        IconDefinition("brush", Icons.Default.Brush, listOf("brush", "art", "paint", "design", "draw")),
+        IconDefinition("science", Icons.Default.Science, listOf("science", "lab", "research", "experiment")),
+        IconDefinition("sports_esports", Icons.Default.SportsEsports, listOf("games", "gaming", "esports", "controller", "play")),
+        IconDefinition("movie", Icons.Default.Movie, listOf("movie", "film", "cinema", "entertainment")),
+        IconDefinition("music_note", Icons.Default.MusicNote, listOf("music", "note", "song", "audio", "sound")),
+        IconDefinition("receipt", Icons.Default.Receipt, listOf("receipt", "bill", "invoice", "paper", "expense")),
+        IconDefinition("account_balance", Icons.Default.AccountBalance, listOf("bank", "finance", "money", "building", "government")),
+        IconDefinition("credit_card", Icons.Default.CreditCard, listOf("credit card", "card", "payment", "money", "finance")),
+        IconDefinition("savings", Icons.Default.Savings, listOf("savings", "piggy bank", "money", "finance", "bank")),
+        IconDefinition("wallet", Icons.Default.Wallet, listOf("wallet", "money", "cash", "finance")),
+        IconDefinition("attach_money", Icons.Default.AttachMoney, listOf("money", "cash", "currency", "dollar", "finance")),
+        IconDefinition("lightbulb", Icons.Default.Lightbulb, listOf("lightbulb", "idea", "light", "innovation")),
+        IconDefinition("water_drop", Icons.Default.WaterDrop, listOf("water", "drop", "fluid", "utility")),
+        IconDefinition("eco", Icons.Default.Eco, listOf("eco", "environment", "green", "nature", "leaf")),
+        IconDefinition("child_care", Icons.Default.ChildCare, listOf("child", "baby", "care", "kids")),
+        IconDefinition("card_giftcard", Icons.Default.CardGiftcard, listOf("gift", "present", "card", "rewards")),
+        IconDefinition("celebration", Icons.Default.Celebration, listOf("celebration", "party", "event", "balloon", "fun")),
+        IconDefinition("cake", Icons.Default.Cake, listOf("cake", "birthday", "dessert", "food", "celebration")),
+        IconDefinition("local_bar", Icons.Default.LocalBar, listOf("bar", "drinks", "alcohol", "pub")),
+        IconDefinition("liquor", Icons.Default.Liquor, listOf("liquor", "alcohol", "drink", "bottle")),
+        IconDefinition("fastfood", Icons.Default.Fastfood, listOf("fast food", "burger", "fries", "food")),
+        IconDefinition("bakery_dining", Icons.Default.BakeryDining, listOf("bakery", "bread", "pastry", "food")),
+        IconDefinition("lunch_dining", Icons.Default.LunchDining, listOf("lunch", "food", "meal", "dining")),
+        IconDefinition("dinner_dining", Icons.Default.DinnerDining, listOf("dinner", "food", "meal", "dining")),
+        IconDefinition("local_pizza", Icons.Default.LocalPizza, listOf("pizza", "food", "slice")),
+        IconDefinition("flight_takeoff", Icons.Default.FlightTakeoff, listOf("flight", "travel", "plane", "departure")),
+        IconDefinition("train", Icons.Default.Train, listOf("train", "transport", "railway", "travel")),
+        IconDefinition("directions_bus", Icons.Default.DirectionsBus, listOf("bus", "transport", "transit")),
+        IconDefinition("directions_bike", Icons.AutoMirrored.Filled.DirectionsBike, listOf("bike", "bicycle", "cycling", "transport")),
+        IconDefinition("directions_walk", Icons.AutoMirrored.Filled.DirectionsWalk, listOf("walk", "pedestrian", "exercise")),
+        IconDefinition("local_shipping", Icons.Default.LocalShipping, listOf("shipping", "delivery", "truck", "transport")),
+        IconDefinition("warehouse", Icons.Default.Warehouse, listOf("warehouse", "storage", "inventory", "building")),
+        IconDefinition("inventory", Icons.Default.Inventory, listOf("inventory", "stock", "items", "boxes")),
+        IconDefinition("assignment", Icons.AutoMirrored.Filled.Assignment, listOf("assignment", "task", "document", "paper")),
+        IconDefinition("description", Icons.Default.Description, listOf("description", "document", "text", "paper")),
+        IconDefinition("folder", Icons.Default.Folder, listOf("folder", "file", "directory", "archive")),
+        IconDefinition("label", Icons.AutoMirrored.Filled.Label, listOf("label", "tag", "marker")),
+        IconDefinition("bookmark", Icons.Default.Bookmark, listOf("bookmark", "save", "marker")),
+        IconDefinition("star", Icons.Default.Star, listOf("star", "favorite", "rating", "highlight")),
+        IconDefinition("favorite", Icons.Default.Favorite, listOf("favorite", "heart", "love", "like")),
+        IconDefinition("flag", Icons.Default.Flag, listOf("flag", "marker", "milestone", "banner")),
+        IconDefinition("settings", Icons.Default.Settings, listOf("settings", "config", "gear", "preferences")),
+        IconDefinition("tune", Icons.Default.Tune, listOf("tune", "settings", "sliders", "adjust")),
+        IconDefinition("hardware", Icons.Default.Hardware, listOf("hardware", "tools", "equipment", "repair")),
+        IconDefinition("plumbing", Icons.Default.Plumbing, listOf("plumbing", "pipes", "water", "repair", "sink")),
+        IconDefinition("electrical_services", Icons.Default.ElectricalServices, listOf("electrical", "power", "electricity", "services", "repair")),
+        IconDefinition("cleaning_services", Icons.Default.CleaningServices, listOf("cleaning", "clean", "broom", "services")),
+        IconDefinition("security", Icons.Default.Security, listOf("security", "shield", "safety", "protection")),
+        IconDefinition("lock", Icons.Default.Lock, listOf("lock", "security", "private", "password")),
+        IconDefinition("shield", Icons.Default.Shield, listOf("shield", "security", "protection")),
+        IconDefinition("verified", Icons.Default.Verified, listOf("verified", "check", "badge", "secure"))
     )
+
+    private val iconMap = iconDefinitions.associate { it.identifier to it.vector }
 
     fun getIcon(identifier: String?): ImageVector {
         if (identifier.isNullOrBlank()) return Icons.Default.Category
@@ -101,12 +110,22 @@ object IconRegistry {
     }
 
     val availableIcons: List<IconInfo> by lazy {
-        iconMap.map { (key, vector) ->
+        iconDefinitions.map { def ->
             IconInfo(
-                identifier = key,
-                name = key.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                icon = vector
+                identifier = def.identifier,
+                name = def.identifier.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                icon = def.vector,
+                keywords = def.keywords
             )
+        }
+    }
+
+    fun searchIcons(query: String?): List<IconInfo> {
+        if (query.isNullOrBlank()) return availableIcons
+        val trimmed = query.trim().lowercase()
+        return availableIcons.filter { icon ->
+            icon.identifier.contains(trimmed, ignoreCase = true) ||
+            icon.keywords.any { it.contains(trimmed, ignoreCase = true) }
         }
     }
 }

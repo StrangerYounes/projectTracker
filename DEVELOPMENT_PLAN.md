@@ -991,7 +991,7 @@ currently shows icons in a single scrollable row, which is hard to browse.
 - No new icons are being added — same curated set from Phase 3, just a
   better way to find them.
 
-Status: NOT STARTED
+Status: DONE
 
 ---
 

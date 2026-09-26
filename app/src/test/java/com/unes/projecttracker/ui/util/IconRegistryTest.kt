@@ -36,4 +36,24 @@ class IconRegistryTest {
         val nullId = IconRegistry.getIcon(null)
         assertNotNull(nullId)
     }
+
+    @Test
+    fun searchIconsWithKnownQueryReturnsExpectedSubset() {
+        val results = IconRegistry.searchIcons("electrical")
+        org.junit.Assert.assertTrue("Results should contain bolt or electrical_services", results.any { it.identifier == "bolt" || it.identifier == "electrical_services" })
+    }
+
+    @Test
+    fun searchIconsWithUnknownQueryReturnsEmpty() {
+        val results = IconRegistry.searchIcons("xyznotfoundabc")
+        org.junit.Assert.assertTrue("Results should be empty for unknown query", results.isEmpty())
+    }
+
+    @Test
+    fun searchIconsWithEmptyQueryReturnsEverything() {
+        val results = IconRegistry.searchIcons("")
+        org.junit.Assert.assertEquals("Empty query should return all available icons", IconRegistry.availableIcons.size, results.size)
+        val nullResults = IconRegistry.searchIcons(null)
+        org.junit.Assert.assertEquals("Null query should return all available icons", IconRegistry.availableIcons.size, nullResults.size)
+    }
 }
