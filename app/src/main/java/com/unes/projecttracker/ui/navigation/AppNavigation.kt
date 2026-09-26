@@ -179,7 +179,8 @@ fun AppNavigation(
                 },
                 onExportProjectClick = { uri ->
                     detailViewModel.exportProject(context, uri)
-                }
+                },
+                onDuplicateExpense = { detailViewModel.duplicateExpense() }
             )
         }
 

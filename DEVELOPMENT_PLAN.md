@@ -1036,6 +1036,26 @@ a custom icon matching the app's identity.
 
 Status: DONE (manual step via Android Studio Image Asset wizard)
 
+### 7.5 — Duplicate expense
+
+A quick way to create a new expense pre-filled from an existing one, for
+recurring-ish costs (same contractor, similar amount) without typing the
+whole form again.
+
+- Add a "Duplicate" action for an expense (e.g. in the edit expense
+  form, alongside Delete), reachable without extra navigation.
+- Duplicating opens the add-expense form pre-filled with the same
+  amount, category, subcategory, note, and date as the original expense.
+- The user can change any pre-filled value before saving, exactly like
+  a normal new expense. Nothing is saved until they confirm/save.
+- This creates a new expense with its own new id; it does not modify or
+  reference the original expense in any way.
+- No new database fields or schema changes. This is not related to the
+  deferred "recurring/scheduled transactions" feature — nothing is
+  automatic, the user reviews and saves each duplicate manually.
+
+Status: DONE
+
 ---
 
 # 28. Current Development Rule

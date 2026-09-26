@@ -169,6 +169,24 @@ class ProjectDetailViewModel(
         }
     }
 
+    fun duplicateExpense() {
+        val expense = _uiState.value.expenseToEdit ?: return
+        val category = _uiState.value.categories.find { it.id == expense.categoryId }
+            ?: _uiState.value.categories.firstOrNull()
+        val subcategory = category?.subcategories?.find { it.id == expense.subcategoryId }
+
+        _uiState.update {
+            it.copy(
+                expenseToEdit = null,
+                expenseDateEpochDay = expense.expenseDate,
+                selectedCategory = category,
+                selectedSubcategory = subcategory,
+                amountValidationError = null,
+                categoryValidationError = null
+            )
+        }
+    }
+
     fun onAmountChanged(amount: String) {
         _uiState.update {
             it.copy(

@@ -85,7 +85,8 @@ fun ProjectDetailScreen(
     onSnackbarDismissed: () -> Unit,
     onNavigateToCategories: () -> Unit,
     onNavigateToStatistics: () -> Unit,
-    onExportProjectClick: (Uri) -> Unit
+    onExportProjectClick: (Uri) -> Unit,
+    onDuplicateExpense: () -> Unit
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -369,7 +370,8 @@ fun ProjectDetailScreen(
                     onDeleteExpenseClick(expense)
                     onDismissExpenseDialog()
                 }
-            }
+            },
+            onDuplicate = onDuplicateExpense
         )
     }
 }

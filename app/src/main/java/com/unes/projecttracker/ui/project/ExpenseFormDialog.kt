@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -73,7 +74,8 @@ fun ExpenseFormDialog(
     onCategorySelected: (Category) -> Unit,
     onSubcategorySelected: (Subcategory?) -> Unit,
     onNoteChanged: (String) -> Unit,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    onDuplicate: (() -> Unit)? = null
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     var categoryExpanded by remember { mutableStateOf(false) }
@@ -314,8 +316,8 @@ fun ExpenseFormDialog(
                     }
                 }
 
-                val availableSubcategories = remember(selectedCategory, expenseToEdit) {
-                    selectedCategory?.subcategories?.filter { !it.isArchived || it.id == expenseToEdit?.subcategoryId } ?: emptyList()
+                val availableSubcategories = remember(selectedCategory, selectedSubcategory) {
+                    selectedCategory?.subcategories?.filter { !it.isArchived || it.id == selectedSubcategory?.id } ?: emptyList()
                 }
 
                 if (availableSubcategories.isNotEmpty()) {
@@ -423,17 +425,33 @@ fun ExpenseFormDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (expenseToEdit != null && onDelete != null) {
-                    TextButton(
-                        onClick = onDelete,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Delete")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (expenseToEdit != null && onDelete != null) {
+                        TextButton(
+                            onClick = onDelete,
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Delete")
+                        }
                     }
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
+                    if (expenseToEdit != null && onDuplicate != null) {
+                        TextButton(
+                            onClick = onDuplicate
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = "Duplicate expense",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Duplicate")
+                        }
+                    }
                 }
                 TextButton(onClick = onDismiss) {
                     Text("Cancel")
