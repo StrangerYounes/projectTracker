@@ -94,7 +94,7 @@ class CategoryRepository(private val categoryDao: CategoryDao) {
             iconColor = iconColor.ifBlank { existingFlow.iconColor },
             updatedAt = now
         )
-        categoryDao.insertCategory(updatedEntity)
+        categoryDao.updateCategory(updatedEntity)
         return Result.success(Unit)
     }
 
@@ -158,7 +158,7 @@ class CategoryRepository(private val categoryDao: CategoryDao) {
             iconColor = iconColor.ifBlank { existingFlow.iconColor },
             updatedAt = now
         )
-        categoryDao.insertSubcategory(updatedEntity)
+        categoryDao.updateSubcategory(updatedEntity)
         return Result.success(Unit)
     }
 

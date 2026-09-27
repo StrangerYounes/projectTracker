@@ -74,6 +74,8 @@ class FakeCategoryDaoForBackup : CategoryDao {
         subcategoriesMap.values.filter { it.categoryId == categoryId }
     override suspend fun insertCategory(category: CategoryEntity) { categoriesMap[category.id] = category }
     override suspend fun insertSubcategory(subcategory: SubcategoryEntity) { subcategoriesMap[subcategory.id] = subcategory }
+    override suspend fun updateCategory(category: CategoryEntity) { categoriesMap[category.id] = category }
+    override suspend fun updateSubcategory(subcategory: SubcategoryEntity) { subcategoriesMap[subcategory.id] = subcategory }
     override suspend fun updateCategoryArchived(id: String, isArchived: Boolean, updatedAt: Long) {
         categoriesMap[id]?.let { categoriesMap[id] = it.copy(isArchived = isArchived, updatedAt = updatedAt) }
     }

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -52,6 +53,12 @@ interface CategoryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSubcategory(subcategory: SubcategoryEntity)
+
+    @Update
+    suspend fun updateCategory(category: CategoryEntity)
+
+    @Update
+    suspend fun updateSubcategory(subcategory: SubcategoryEntity)
 
     @Query("UPDATE categories SET isArchived = :isArchived, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateCategoryArchived(id: String, isArchived: Boolean, updatedAt: Long)

@@ -73,6 +73,16 @@ class FakeCategoryDao : CategoryDao {
         emit()
     }
 
+    override suspend fun updateCategory(category: CategoryEntity) {
+        categoriesMap[category.id] = category
+        emit()
+    }
+
+    override suspend fun updateSubcategory(subcategory: SubcategoryEntity) {
+        subcategoriesMap[subcategory.id] = subcategory
+        emit()
+    }
+
     override suspend fun updateCategoryArchived(id: String, isArchived: Boolean, updatedAt: Long) {
         val cat = categoriesMap[id]
         if (cat != null) {
@@ -153,5 +163,33 @@ class CategoryRepositoryTest {
 
         val subcategories = repository.getSubcategoriesForCategory(category.id).first()
         assertEquals(1, subcategories.size)
+    }
+
+    @Test
+    fun updateCategory_success() = runTest {
+        val created = repository.createCategory("Materials", "construction", "#FF6200EE").getOrNull()!!
+        val updateResult = repository.updateCategory(created.id, "Building Materials", "build", "#123456")
+        assertTrue(updateResult.isSuccess)
+
+        val updated = repository.getCategories().first().find { it.id == created.id }
+        assertNotNull(updated)
+        assertEquals("Building Materials", updated?.name)
+        assertEquals("build", updated?.iconIdentifier)
+        assertEquals("#123456", updated?.iconColor)
+    }
+
+    @Test
+    fun updateSubcategory_success() = runTest {
+        val category = repository.createCategory("Transport", "directions_car", "#FF018786").getOrNull()!!
+        val sub = repository.createSubcategory(category.id, "Fuel", "local_gas_station", "#FF018786").getOrNull()!!
+
+        val updateResult = repository.updateSubcategory(sub.id, category.id, "Gasoline", "ev_station", "#654321")
+        assertTrue(updateResult.isSuccess)
+
+        val updated = repository.getSubcategoriesForCategory(category.id).first().find { it.id == sub.id }
+        assertNotNull(updated)
+        assertEquals("Gasoline", updated?.name)
+        assertEquals("ev_station", updated?.iconIdentifier)
+        assertEquals("#654321", updated?.iconColor)
     }
 }
