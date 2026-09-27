@@ -82,6 +82,30 @@ class FakeStatisticsExpenseDao : ExpenseDao {
         categoryIds: List<String>
     ): List<CategorySpendingEntity> = categorySpending
 
+    override fun getSubcategorySpendingForCategory(
+        projectId: String,
+        categoryId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): Flow<List<com.unes.projecttracker.data.local.SubcategorySpendingEntity>> = flowOf(
+        listOf(
+            com.unes.projecttracker.data.local.SubcategorySpendingEntity("sub1", "Sub1", "wrench", "#FF0000", false, 3000L)
+        )
+    )
+
+    override suspend fun getSubcategorySpendingForCategoryDirect(
+        projectId: String,
+        categoryId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): List<com.unes.projecttracker.data.local.SubcategorySpendingEntity> = listOf(
+        com.unes.projecttracker.data.local.SubcategorySpendingEntity("sub1", "Sub1", "wrench", "#FF0000", false, 3000L)
+    )
+
     override fun getSpendingByDayForProject(
         projectId: String,
         startDate: Long?,
@@ -312,5 +336,32 @@ class ProjectStatisticsViewModelTest {
 
         // Assert unused archived category does NOT appear
         assertEquals(0, availableCategories.count { it.id == "cat_unused" })
+    }
+
+    @Test
+    fun toggleCategoryExpanded_loadsSubcategoryBreakdownLazily() = runTest {
+        val now = System.currentTimeMillis()
+        val project = ProjectEntity("p1", "Renovation", null, "USD", now, now)
+        fakeProjectDao.insertProject(project)
+
+        val viewModel = ProjectStatisticsViewModel("p1", projectRepository, expenseRepository, categoryRepository)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.expandedCategoryIds.isEmpty())
+        assertTrue(viewModel.uiState.value.subcategorySpendingMap.isEmpty())
+
+        viewModel.toggleCategoryExpanded("c1")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.expandedCategoryIds.contains("c1"))
+        assertTrue(viewModel.uiState.value.subcategorySpendingMap.containsKey("c1"))
+        assertEquals(1, viewModel.uiState.value.subcategorySpendingMap["c1"]?.size)
+        assertEquals("Sub1", viewModel.uiState.value.subcategorySpendingMap["c1"]?.get(0)?.subcategoryName)
+
+        viewModel.toggleCategoryExpanded("c1")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.expandedCategoryIds.contains("c1"))
+        assertTrue(viewModel.uiState.value.subcategorySpendingMap.isEmpty())
     }
 }

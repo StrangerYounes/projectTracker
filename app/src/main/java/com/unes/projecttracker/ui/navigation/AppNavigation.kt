@@ -213,7 +213,8 @@ fun AppNavigation(
                 onSetDateRange = { start, end -> statsViewModel.setDateRange(start, end) },
                 onToggleCategorySelection = { statsViewModel.toggleCategorySelection(it) },
                 onClearCategories = { statsViewModel.clearCategories() },
-                onClearFilters = { statsViewModel.clearFilters() }
+                onClearFilters = { statsViewModel.clearFilters() },
+                onToggleCategoryExpanded = { statsViewModel.toggleCategoryExpanded(it) }
             )
         }
 

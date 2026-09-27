@@ -6,6 +6,7 @@ import com.unes.projecttracker.data.model.CategorySpending
 import com.unes.projecttracker.data.model.Expense
 import com.unes.projecttracker.data.model.ProjectSummaryStats
 import com.unes.projecttracker.data.model.SpendingOverTimePoint
+import com.unes.projecttracker.data.model.SubcategorySpending
 import com.unes.projecttracker.data.model.TimeGrouping
 import com.unes.projecttracker.data.model.toDomainModel
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +56,27 @@ class ExpenseRepository(private val expenseDao: ExpenseDao) {
         val catList = categoryIds?.toList() ?: emptyList()
         return expenseDao.getCategorySpendingForProject(
             projectId = projectId,
+            startDate = startDate,
+            endDate = endDate,
+            filterCategories = filterCategories,
+            categoryIds = catList
+        ).map { entities ->
+            entities.map { it.toDomainModel() }
+        }
+    }
+
+    fun getSubcategorySpendingForCategory(
+        projectId: String,
+        categoryId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        categoryIds: Set<String>? = null
+    ): Flow<List<SubcategorySpending>> {
+        val filterCategories = !categoryIds.isNullOrEmpty()
+        val catList = categoryIds?.toList() ?: emptyList()
+        return expenseDao.getSubcategorySpendingForCategory(
+            projectId = projectId,
+            categoryId = categoryId,
             startDate = startDate,
             endDate = endDate,
             filterCategories = filterCategories,

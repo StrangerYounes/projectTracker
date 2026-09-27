@@ -9,16 +9,20 @@ import com.unes.projecttracker.data.model.Project
 import com.unes.projecttracker.data.model.ProjectSummaryStats
 import com.unes.projecttracker.data.model.SpendingOverTimePoint
 import com.unes.projecttracker.data.model.StatisticsFilterState
+import com.unes.projecttracker.data.model.SubcategorySpending
 import com.unes.projecttracker.data.model.TimeGrouping
 import com.unes.projecttracker.data.repository.CategoryRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 enum class FilterSheetType {
@@ -35,7 +39,9 @@ data class ProjectStatisticsUiState(
     val timeGrouping: TimeGrouping = TimeGrouping.MONTH,
     val filterState: StatisticsFilterState = StatisticsFilterState(),
     val availableCategories: List<Category> = emptyList(),
-    val filterSheetType: FilterSheetType? = null
+    val filterSheetType: FilterSheetType? = null,
+    val expandedCategoryIds: Set<String> = emptySet(),
+    val subcategorySpendingMap: Map<String, List<SubcategorySpending>> = emptyMap()
 ) {
     val isFilterSheetOpen: Boolean
         get() = filterSheetType != null
@@ -52,6 +58,7 @@ class ProjectStatisticsViewModel(
     private val _timeGrouping = MutableStateFlow(TimeGrouping.MONTH)
     private val _filterState = MutableStateFlow(StatisticsFilterState())
     private val _filterSheetType = MutableStateFlow<FilterSheetType?>(null)
+    private val _expandedCategoryIds = MutableStateFlow<Set<String>>(emptySet())
 
     private val _uiState = MutableStateFlow(ProjectStatisticsUiState())
     val uiState: StateFlow<ProjectStatisticsUiState> = _uiState.asStateFlow()
@@ -68,15 +75,42 @@ class ProjectStatisticsViewModel(
         }
 
         viewModelScope.launch {
-            combine(
+            val paramsFlow = combine(
                 projectRepository.getProject(projectId),
                 availableCategoriesFlow,
                 _timeGrouping,
                 _filterState,
                 _filterSheetType
             ) { project, availableCategories, timeGrouping, filterState, filterSheetType ->
-                Tuple5(project, availableCategories, timeGrouping, filterState, filterSheetType)
-            }.flatMapLatest { (project, availableCategories, timeGrouping, filterState, filterSheetType) ->
+                StatisticsParams(project, availableCategories, timeGrouping, filterState, filterSheetType)
+            }
+
+            combine(paramsFlow, _expandedCategoryIds) { params, expandedIds ->
+                params to expandedIds
+            }.flatMapLatest { (params, expandedIds) ->
+                val project = params.project
+                val availableCategories = params.availableCategories
+                val timeGrouping = params.timeGrouping
+                val filterState = params.filterState
+                val filterSheetType = params.filterSheetType
+
+                val subcategorySpendingFlow: Flow<Map<String, List<SubcategorySpending>>> = if (expandedIds.isEmpty()) {
+                    flowOf(emptyMap())
+                } else {
+                    val flows = expandedIds.map { categoryId ->
+                        expenseRepository.getSubcategorySpendingForCategory(
+                            projectId = projectId,
+                            categoryId = categoryId,
+                            startDate = filterState.startDate,
+                            endDate = filterState.endDate,
+                            categoryIds = filterState.selectedCategoryIds
+                        ).map { list -> categoryId to list }
+                    }
+                    combine(flows) { pairs ->
+                        pairs.toMap()
+                    }
+                }
+
                 combine(
                     expenseRepository.getSummaryStatsForProject(
                         projectId = projectId,
@@ -96,8 +130,9 @@ class ProjectStatisticsViewModel(
                         startDate = filterState.startDate,
                         endDate = filterState.endDate,
                         categoryIds = filterState.selectedCategoryIds
-                    )
-                ) { summaryStats, categorySpending, spendingOverTime ->
+                    ),
+                    subcategorySpendingFlow
+                ) { summaryStats, categorySpending, spendingOverTime, subcategorySpendingMap ->
                     ProjectStatisticsUiState(
                         isLoading = false,
                         project = project,
@@ -107,12 +142,23 @@ class ProjectStatisticsViewModel(
                         timeGrouping = timeGrouping,
                         filterState = filterState,
                         availableCategories = availableCategories,
-                        filterSheetType = filterSheetType
+                        filterSheetType = filterSheetType,
+                        expandedCategoryIds = expandedIds,
+                        subcategorySpendingMap = subcategorySpendingMap
                     )
                 }
             }.collect { newState ->
                 _uiState.value = newState
             }
+        }
+    }
+
+    fun toggleCategoryExpanded(categoryId: String) {
+        val current = _expandedCategoryIds.value
+        _expandedCategoryIds.value = if (current.contains(categoryId)) {
+            current - categoryId
+        } else {
+            current + categoryId
         }
     }
 
@@ -161,8 +207,12 @@ class ProjectStatisticsViewModel(
         _filterSheetType.value = null
     }
 
-    private data class Tuple5<A, B, C, D, E>(
-        val a: A, val b: B, val c: C, val d: D, val e: E
+    private data class StatisticsParams(
+        val project: Project?,
+        val availableCategories: List<Category>,
+        val timeGrouping: TimeGrouping,
+        val filterState: StatisticsFilterState,
+        val filterSheetType: FilterSheetType?
     )
 
     class Factory(

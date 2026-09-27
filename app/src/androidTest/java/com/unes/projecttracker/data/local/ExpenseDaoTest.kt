@@ -224,4 +224,53 @@ class ExpenseDaoTest {
         assertEquals(0L, noResultStats.totalSpent)
         assertEquals(0, noResultStats.count)
     }
+
+    @Test
+    fun subcategorySpending_returnsCorrectAmountsAndBucketsWithFiltersAndArchived() = runBlocking {
+        val now = System.currentTimeMillis()
+        val project = ProjectEntity("p1", "Project", null, "USD", now, now)
+        projectDao.insertProject(project)
+
+        val cat1 = CategoryEntity("c1", "Materials", "construction", "#FF0000", now, now, false)
+        categoryDao.insertCategory(cat1)
+
+        val subActive = SubcategoryEntity("s1", "c1", "Wood", "wood", "#00FF00", now, now, false)
+        val subArchived = SubcategoryEntity("s2", "c1", "Old Paint", "palette", "#0000FF", now, now, true)
+        categoryDao.insertSubcategory(subActive)
+        categoryDao.insertSubcategory(subArchived)
+
+        expenseDao.insertExpense(ExpenseEntity("e1", "p1", 1000L, 100L, "c1", "s1", null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e2", "p1", 2000L, 200L, "c1", "s2", null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e3", "p1", 500L, 200L, "c1", null, null, now, now))
+        expenseDao.insertExpense(ExpenseEntity("e4", "p1", 3000L, 400L, "c1", "s1", null, now, now))
+
+        val allSubs = expenseDao.getSubcategorySpendingForCategory("p1", "c1").first()
+        assertEquals(3, allSubs.size)
+        assertEquals("s1", allSubs[0].subcategoryId)
+        assertEquals(4000L, allSubs[0].totalSpent)
+
+        assertEquals("s2", allSubs[1].subcategoryId)
+        assertEquals("Old Paint", allSubs[1].subcategoryName)
+        assertEquals(true, allSubs[1].subcategoryIsArchived)
+        assertEquals(2000L, allSubs[1].totalSpent)
+
+        assertEquals(null, allSubs[2].subcategoryId)
+        assertEquals(500L, allSubs[2].totalSpent)
+
+        val filteredSubs = expenseDao.getSubcategorySpendingForCategory(
+            projectId = "p1",
+            categoryId = "c1",
+            startDate = 50L,
+            endDate = 250L
+        ).first()
+        assertEquals(3, filteredSubs.size)
+        assertEquals("s2", filteredSubs[0].subcategoryId)
+        assertEquals(2000L, filteredSubs[0].totalSpent)
+
+        assertEquals("s1", filteredSubs[1].subcategoryId)
+        assertEquals(1000L, filteredSubs[1].totalSpent)
+
+        assertEquals(null, filteredSubs[2].subcategoryId)
+        assertEquals(500L, filteredSubs[2].totalSpent)
+    }
 }

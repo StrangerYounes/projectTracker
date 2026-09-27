@@ -306,4 +306,58 @@ interface ExpenseDao {
         filterCategories: Boolean = false,
         categoryIds: List<String> = emptyList()
     ): List<SpendingOverTimeEntity>
+
+    @Query("""
+        SELECT 
+            e.subcategoryId AS subcategoryId,
+            s.name AS subcategoryName,
+            s.iconIdentifier AS subcategoryIcon,
+            s.iconColor AS subcategoryColor,
+            COALESCE(s.isArchived, 0) AS subcategoryIsArchived,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        LEFT JOIN subcategories s ON e.subcategoryId = s.id
+        WHERE e.projectId = :projectId
+          AND e.categoryId = :categoryId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY e.subcategoryId, s.name, s.iconIdentifier, s.iconColor, s.isArchived
+        ORDER BY totalSpent DESC
+    """)
+    fun getSubcategorySpendingForCategory(
+        projectId: String,
+        categoryId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): Flow<List<SubcategorySpendingEntity>>
+
+    @Query("""
+        SELECT 
+            e.subcategoryId AS subcategoryId,
+            s.name AS subcategoryName,
+            s.iconIdentifier AS subcategoryIcon,
+            s.iconColor AS subcategoryColor,
+            COALESCE(s.isArchived, 0) AS subcategoryIsArchived,
+            SUM(e.amount) AS totalSpent
+        FROM expenses e
+        LEFT JOIN subcategories s ON e.subcategoryId = s.id
+        WHERE e.projectId = :projectId
+          AND e.categoryId = :categoryId
+          AND (:startDate IS NULL OR e.expenseDate >= :startDate)
+          AND (:endDate IS NULL OR e.expenseDate <= :endDate)
+          AND (:filterCategories = 0 OR e.categoryId IN (:categoryIds))
+        GROUP BY e.subcategoryId, s.name, s.iconIdentifier, s.iconColor, s.isArchived
+        ORDER BY totalSpent DESC
+    """)
+    suspend fun getSubcategorySpendingForCategoryDirect(
+        projectId: String,
+        categoryId: String,
+        startDate: Long? = null,
+        endDate: Long? = null,
+        filterCategories: Boolean = false,
+        categoryIds: List<String> = emptyList()
+    ): List<SubcategorySpendingEntity>
 }

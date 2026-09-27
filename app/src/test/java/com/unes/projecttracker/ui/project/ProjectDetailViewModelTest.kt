@@ -288,6 +288,12 @@ class ProjectDetailFakeExpenseDao : com.unes.projecttracker.data.local.ExpenseDa
     override suspend fun getCategorySpendingForProjectDirect(projectId: String, startDate: Long?, endDate: Long?, filterCategories: Boolean, categoryIds: List<String>) =
         emptyList<com.unes.projecttracker.data.local.CategorySpendingEntity>()
 
+    override fun getSubcategorySpendingForCategory(projectId: String, categoryId: String, startDate: Long?, endDate: Long?, filterCategories: Boolean, categoryIds: List<String>) =
+        kotlinx.coroutines.flow.flowOf(emptyList<com.unes.projecttracker.data.local.SubcategorySpendingEntity>())
+
+    override suspend fun getSubcategorySpendingForCategoryDirect(projectId: String, categoryId: String, startDate: Long?, endDate: Long?, filterCategories: Boolean, categoryIds: List<String>) =
+        emptyList<com.unes.projecttracker.data.local.SubcategorySpendingEntity>()
+
     override fun getSpendingByDayForProject(projectId: String, startDate: Long?, endDate: Long?, filterCategories: Boolean, categoryIds: List<String>) =
         kotlinx.coroutines.flow.flowOf(emptyList<com.unes.projecttracker.data.local.SpendingOverTimeEntity>())
 

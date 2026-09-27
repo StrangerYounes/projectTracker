@@ -1056,6 +1056,30 @@ whole form again.
 
 Status: DONE
 
+### 7.6 — Subcategory breakdown in Spending by Category
+
+The Statistics "Spending by Category" list only shows totals per category
+(e.g. Plumbing: $7,000), with no way to see how that splits across its
+subcategories (e.g. Plumbing Labor vs. Plumbing Materials).
+
+- Tapping a category row in the "Spending by Category" list expands it
+  in place to show a subtotal per subcategory used within that category
+  for this project (respecting whatever date/category filters are
+  currently applied on the Statistics screen).
+- Expenses under that category with no subcategory are grouped into a
+  single "No subcategory" line, shown alongside the named subcategories.
+- Subtotals are calculated from expense data via aggregate queries, same
+  as the existing category totals — never loaded into memory and summed
+  manually.
+- Only one category expanded at a time is fine, or multiple — whichever
+  is simpler to implement well; tapping an expanded row again collapses
+  it.
+- Archived subcategories that still have expenses in this project must
+  still appear correctly (name/icon), consistent with how archived
+  categories are already handled elsewhere in Statistics.
+
+Status: DONE
+
 ---
 
 # 28. Current Development Rule

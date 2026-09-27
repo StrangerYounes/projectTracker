@@ -1,5 +1,11 @@
 package com.unes.projecttracker.ui.project
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +34,8 @@ import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.Button
@@ -39,10 +47,12 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import com.unes.projecttracker.data.model.SubcategorySpending
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -95,7 +105,8 @@ fun ProjectStatisticsScreen(
     onSetDateRange: (Long?, Long?) -> Unit = { _, _ -> },
     onToggleCategorySelection: (String) -> Unit = {},
     onClearCategories: () -> Unit = {},
-    onClearFilters: () -> Unit = {}
+    onClearFilters: () -> Unit = {},
+    onToggleCategoryExpanded: (String) -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -357,7 +368,10 @@ fun ProjectStatisticsScreen(
                                     CategorySpendingRow(
                                         item = item,
                                         totalSpent = stats.totalSpent,
-                                        currencyCode = project.currency
+                                        currencyCode = project.currency,
+                                        isExpanded = uiState.expandedCategoryIds.contains(item.categoryId),
+                                        subcategorySpendingList = uiState.subcategorySpendingMap[item.categoryId],
+                                        onToggleExpand = { onToggleCategoryExpanded(item.categoryId) }
                                     )
                                 }
                             }
@@ -1004,6 +1018,9 @@ fun CategorySpendingRow(
     item: CategorySpending,
     totalSpent: Long,
     currencyCode: String,
+    isExpanded: Boolean = false,
+    subcategorySpendingList: List<SubcategorySpending>? = null,
+    onToggleExpand: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val iconVector = IconRegistry.getIcon(item.categoryIcon)
@@ -1019,58 +1036,196 @@ fun CategorySpendingRow(
         if (item.isArchived) append(" (Archived)")
     }
 
+    val expandDescription = if (isExpanded) {
+        "Collapse ${item.categoryName} breakdown"
+    } else {
+        "Expand ${item.categoryName} breakdown"
+    }
+
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = expandDescription, onClick = onToggleExpand)
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(color.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = iconVector,
-                        contentDescription = displayName,
-                        tint = color,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(color.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = iconVector,
+                            contentDescription = displayName,
+                            tint = color,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "$percentage% of total",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = MoneyUtils.formatAmount(item.totalSpent, currencyCode),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    Text(
-                        text = "$percentage% of total",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+
+                    IconButton(
+                        onClick = onToggleExpand,
+                        modifier = Modifier.semantics {
+                            contentDescription = expandDescription
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = expandDescription,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
-            Text(
-                text = MoneyUtils.formatAmount(item.totalSpent, currencyCode),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary
-            )
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    HorizontalDivider(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+
+                    if (subcategorySpendingList.isNullOrEmpty()) {
+                        Text(
+                            text = "No subcategory details available",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp)
+                        )
+                    } else {
+                        subcategorySpendingList.forEach { subItem ->
+                            SubcategorySpendingRow(
+                                subItem = subItem,
+                                categoryTotalSpent = item.totalSpent,
+                                categoryColor = item.categoryColor,
+                                categoryIcon = item.categoryIcon,
+                                currencyCode = currencyCode
+                            )
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+fun SubcategorySpendingRow(
+    subItem: SubcategorySpending,
+    categoryTotalSpent: Long,
+    categoryColor: String,
+    categoryIcon: String,
+    currencyCode: String,
+    modifier: Modifier = Modifier
+) {
+    val subIconVector = IconRegistry.getIcon(subItem.subcategoryIcon ?: categoryIcon)
+    val subColor = ColorPalette.parseColor(subItem.subcategoryColor ?: categoryColor)
+
+    val subPercentage = if (categoryTotalSpent > 0L) {
+        ((subItem.totalSpent * 100) / categoryTotalSpent).toInt()
+    } else {
+        0
+    }
+
+    val displayName = buildString {
+        append(subItem.subcategoryName)
+        if (subItem.isArchived) append(" (Archived)")
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(subColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = subIconVector,
+                    contentDescription = displayName,
+                    tint = subColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "$subPercentage% of category",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Text(
+            text = MoneyUtils.formatAmount(subItem.totalSpent, currencyCode),
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }

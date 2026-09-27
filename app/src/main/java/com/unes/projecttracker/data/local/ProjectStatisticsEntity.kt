@@ -15,6 +15,15 @@ data class CategorySpendingEntity(
     val totalSpent: Long
 )
 
+data class SubcategorySpendingEntity(
+    val subcategoryId: String?,
+    val subcategoryName: String?,
+    val subcategoryIcon: String?,
+    val subcategoryColor: String?,
+    val subcategoryIsArchived: Boolean,
+    val totalSpent: Long
+)
+
 data class SpendingOverTimeEntity(
     val periodKey: String,
     val minEpochDay: Long,

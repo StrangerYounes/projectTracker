@@ -87,6 +87,26 @@ class FakeExpenseDao : ExpenseDao {
     ): List<com.unes.projecttracker.data.local.CategorySpendingEntity> =
         emptyList()
 
+    override fun getSubcategorySpendingForCategory(
+        projectId: String,
+        categoryId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): Flow<List<com.unes.projecttracker.data.local.SubcategorySpendingEntity>> =
+        flowOf(emptyList())
+
+    override suspend fun getSubcategorySpendingForCategoryDirect(
+        projectId: String,
+        categoryId: String,
+        startDate: Long?,
+        endDate: Long?,
+        filterCategories: Boolean,
+        categoryIds: List<String>
+    ): List<com.unes.projecttracker.data.local.SubcategorySpendingEntity> =
+        emptyList()
+
     override fun getSpendingByDayForProject(
         projectId: String,
         startDate: Long?,

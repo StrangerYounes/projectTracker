@@ -3,6 +3,7 @@ package com.unes.projecttracker.data.model
 import com.unes.projecttracker.data.local.CategorySpendingEntity
 import com.unes.projecttracker.data.local.ProjectSummaryStatsEntity
 import com.unes.projecttracker.data.local.SpendingOverTimeEntity
+import com.unes.projecttracker.data.local.SubcategorySpendingEntity
 import com.unes.projecttracker.ui.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,6 +42,15 @@ data class CategorySpending(
     val totalSpent: Long
 )
 
+data class SubcategorySpending(
+    val subcategoryId: String?,
+    val subcategoryName: String,
+    val subcategoryIcon: String?,
+    val subcategoryColor: String?,
+    val isArchived: Boolean,
+    val totalSpent: Long
+)
+
 data class SpendingOverTimePoint(
     val periodKey: String,
     val label: String,
@@ -64,6 +74,15 @@ fun CategorySpendingEntity.toDomainModel(): CategorySpending = CategorySpending(
     categoryIcon = categoryIcon,
     categoryColor = categoryColor,
     isArchived = categoryIsArchived,
+    totalSpent = totalSpent
+)
+
+fun SubcategorySpendingEntity.toDomainModel(): SubcategorySpending = SubcategorySpending(
+    subcategoryId = subcategoryId,
+    subcategoryName = if (subcategoryId == null) "No subcategory" else (subcategoryName ?: "Unknown Subcategory"),
+    subcategoryIcon = subcategoryIcon,
+    subcategoryColor = subcategoryColor,
+    isArchived = subcategoryIsArchived,
     totalSpent = totalSpent
 )
 
