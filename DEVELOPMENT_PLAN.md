@@ -153,6 +153,10 @@ Additional supporting entities may be introduced if necessary.
 - Expense date is a date-only value (epoch day); createdAt/updatedAt are epoch millis UTC.
 - Project deletion cascades to its expenses. Categories/subcategories are archived, not hard-deleted.
 - Room: exportSchema = true, explicit migrations, no destructive fallback. Use KSP.
+- Schema changes are additive only (new nullable columns or columns with defaults), so
+  existing rows never need rewriting. Current schema: v4.
+- Inserts use ABORT plus explicit @Upsert. Never REPLACE on `projects`: SQLite implements
+  REPLACE as delete + insert, which would cascade-delete the project's expenses.
 
 ## Project
 
@@ -971,7 +975,7 @@ Do not begin this phase until the core expense tracker is stable.
 
 ## Phase 7 — Refinements
 
-Status: NOT STARTED
+Status: DONE
 
 This phase holds smaller improvements identified after the original six
 phases were completed. Unlike Phases 1-6, this phase is not implemented
@@ -1079,6 +1083,51 @@ subcategories (e.g. Plumbing Labor vs. Plumbing Materials).
   categories are already handled elsewhere in Statistics.
 
 Status: DONE
+
+---
+
+## Phase 8 — Overhaul (v2.0)
+
+Status: DONE
+
+A full design, UX and feature pass. Database stays backward compatible (v3 → v4
+migration is additive), and backups from every earlier version still restore.
+
+### Data
+- Schema v4: optional project `budget`, `iconIdentifier`, `color`, `isArchived`;
+  optional expense `payee`; index on (projectId, expenseDate).
+- Backup format v2 (adds the fields above plus `exportedAt`/`appVersion`). Format 1
+  files (including ones without a `formatVersion` key) are still accepted.
+- Restore is an idempotent merge instead of "import as copy": records matched by id are
+  updated only if the backup copy is newer; categories/subcategories missing by id are
+  matched by name, so restoring onto a fresh install reuses the seeded defaults; an unused
+  local category adopts the backup's icon, color and archived state. One transaction.
+- CSV export (per project or all), RFC 4180, UTF-8 with BOM.
+
+### Features
+- Project budgets: progress on home and project screens, warning near/over budget,
+  burn-up chart and pace-based forecast in Statistics.
+- Project look (color + icon), archiving with undo, archived section on home.
+- Expense editor as a bottom sheet: big amount field that accepts arithmetic
+  (`120+35`, `3*45`), Today/Yesterday/date chips, category chip grid with recent
+  categories first, subcategory chips, payee with suggestions, "Save & add another".
+- Expense list grouped by month (sticky) and day with totals; search (note, payee,
+  category, amount); category filter chips; swipe to delete with undo.
+- Statistics: period chips (incl. custom range), category filter, zero-filled time
+  series with tap-to-inspect, donut + ranked list with subcategory breakdown, top payees,
+  largest expenses.
+- Categories: usage counts, merge one category into another, archived section.
+- Settings: theme (system/light/dark), wallpaper colors (Android 12+), backup, restore,
+  CSV export, last-backup date.
+- Launcher shortcut "Add expense" (opens the last used project with the editor).
+
+### Architecture
+- `AppContainer` (manual DI) created by `ProjectTrackerApp`; ViewModels use
+  `viewModelFactory` + `SavedStateHandle` for navigation arguments.
+- `DataTransfer` wraps export/import with user-facing messages.
+- Settings stored in SharedPreferences (no new dependency).
+- Tests: shared in-memory `FakeDatabase` for JVM tests; instrumented tests cover the
+  real SQL and every migration (1→4).
 
 ---
 

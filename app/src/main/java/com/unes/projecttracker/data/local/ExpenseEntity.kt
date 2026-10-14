@@ -30,7 +30,8 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["projectId"]),
         Index(value = ["categoryId"]),
-        Index(value = ["subcategoryId"])
+        Index(value = ["subcategoryId"]),
+        Index(value = ["projectId", "expenseDate"])
     ]
 )
 data class ExpenseEntity(
@@ -43,5 +44,7 @@ data class ExpenseEntity(
     val subcategoryId: String?,
     val note: String?,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    // Added in v4: who was paid (contractor, shop, ...). Optional.
+    val payee: String? = null
 )

@@ -1,5 +1,6 @@
 package com.unes.projecttracker.ui.util
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -12,6 +13,7 @@ class IconRegistryTest {
             "construction",
             "build",
             "group",
+            "engineering",
             "directions_car",
             "hotel",
             "restaurant",
@@ -108,5 +110,10 @@ class IconRegistryTest {
 
         val outletResults = IconRegistry.searchIcons("outlet")
         org.junit.Assert.assertTrue("Search for 'outlet' should find outlet", outletResults.any { it.identifier == "outlet" })
+    }
+
+    @Test
+    fun everyProjectIconResolves() {
+        assertEquals(IconRegistry.projectIconIds.size, IconRegistry.projectIcons.size)
     }
 }

@@ -126,7 +126,24 @@ object IconRegistry {
         IconDefinition("fireplace", Icons.Default.Fireplace, listOf("fireplace", "heating", "chimney", "home", "renovation")),
         IconDefinition("precision_manufacturing", Icons.Default.PrecisionManufacturing, listOf("precision", "manufacturing", "tools", "heavy equipment")),
         IconDefinition("texture", Icons.Default.Texture, listOf("texture", "flooring", "surface", "pattern", "material")),
-        IconDefinition("layers", Icons.Default.Layers, listOf("layers", "flooring", "foundation", "structure", "stack"))
+        IconDefinition("layers", Icons.Default.Layers, listOf("layers", "flooring", "foundation", "structure", "stack")),
+        IconDefinition("home_work", Icons.Default.HomeWork, listOf("home", "work", "renovation", "property")),
+        IconDefinition("apartment", Icons.Default.Apartment, listOf("apartment", "building", "flat", "property")),
+        IconDefinition("work", Icons.Default.Work, listOf("work", "job", "client", "business", "briefcase")),
+        IconDefinition("business", Icons.Default.Business, listOf("business", "office", "company", "building")),
+        IconDefinition("store", Icons.Default.Store, listOf("store", "shop", "business", "retail")),
+        IconDefinition("luggage", Icons.Default.Luggage, listOf("luggage", "travel", "trip", "suitcase", "vacation")),
+        IconDefinition("beach_access", Icons.Default.BeachAccess, listOf("beach", "vacation", "holiday", "summer")),
+        IconDefinition("weekend", Icons.Default.Weekend, listOf("sofa", "furniture", "living room", "weekend")),
+        IconDefinition("directions_boat", Icons.Default.DirectionsBoat, listOf("boat", "ship", "ferry", "sea")),
+        IconDefinition("agriculture", Icons.Default.Agriculture, listOf("agriculture", "farm", "tractor", "land"))
+    )
+
+    /** Curated subset offered for projects, in display order. */
+    val projectIconIds = listOf(
+        "home_work", "home", "apartment", "construction", "roofing", "kitchen", "bathtub", "yard",
+        "directions_car", "luggage", "flight", "beach_access", "celebration", "favorite", "child_care", "pets",
+        "work", "business", "store", "computer", "school", "fitness_center", "music_note", "agriculture"
     )
 
     private val iconMap = iconDefinitions.associate { it.identifier to it.vector }
@@ -134,6 +151,13 @@ object IconRegistry {
     fun getIcon(identifier: String?): ImageVector {
         if (identifier.isNullOrBlank()) return Icons.Default.Category
         return iconMap[identifier.trim().lowercase()] ?: Icons.Default.Category
+    }
+
+    fun getProjectIcon(identifier: String?): ImageVector =
+        iconMap[identifier?.trim()?.lowercase()] ?: Icons.Default.HomeWork
+
+    val projectIcons: List<IconInfo> by lazy {
+        projectIconIds.mapNotNull { id -> availableIcons.find { it.identifier == id } }
     }
 
     val availableIcons: List<IconInfo> by lazy {

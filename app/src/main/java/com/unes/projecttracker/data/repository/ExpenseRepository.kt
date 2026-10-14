@@ -3,195 +3,117 @@ package com.unes.projecttracker.data.repository
 import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.local.ExpenseEntity
 import com.unes.projecttracker.data.model.CategorySpending
+import com.unes.projecttracker.data.model.DailyTotal
 import com.unes.projecttracker.data.model.Expense
+import com.unes.projecttracker.data.model.PayeeSpending
 import com.unes.projecttracker.data.model.ProjectSummaryStats
-import com.unes.projecttracker.data.model.SpendingOverTimePoint
+import com.unes.projecttracker.data.model.StatisticsFilterState
 import com.unes.projecttracker.data.model.SubcategorySpending
-import com.unes.projecttracker.data.model.TimeGrouping
 import com.unes.projecttracker.data.model.toDomainModel
+import com.unes.projecttracker.data.model.toEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
-class ExpenseRepository(private val expenseDao: ExpenseDao) {
+/** Editable expense fields, shared by create and update. */
+data class ExpenseInput(
+    val amount: Long,
+    val expenseDate: Long,
+    val categoryId: String,
+    val subcategoryId: String?,
+    val note: String?,
+    val payee: String? = null
+)
 
-    fun getExpensesForProject(projectId: String): Flow<List<Expense>> {
-        return expenseDao.getExpensesForProject(projectId).map { entities ->
-            entities.map { it.toDomainModel() }
-        }
-    }
+class ExpenseRepository(
+    private val expenseDao: ExpenseDao,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
 
-    fun getTotalSpentForProject(projectId: String): Flow<Long> {
-        return expenseDao.getTotalSpentForProject(projectId).map { sum ->
-            sum ?: 0L
-        }
-    }
+    fun getExpensesForProject(projectId: String): Flow<List<Expense>> =
+        expenseDao.getExpensesForProject(projectId).map { entities -> entities.map { it.toDomainModel() } }
 
-    fun getSummaryStatsForProject(
-        projectId: String,
-        startDate: Long? = null,
-        endDate: Long? = null,
-        categoryIds: Set<String>? = null
-    ): Flow<ProjectSummaryStats> {
-        val filterCategories = !categoryIds.isNullOrEmpty()
-        val catList = categoryIds?.toList() ?: emptyList()
-        return expenseDao.getSummaryStatsForProject(
-            projectId = projectId,
-            startDate = startDate,
-            endDate = endDate,
-            filterCategories = filterCategories,
-            categoryIds = catList
-        ).map { entity ->
-            entity.toDomainModel()
-        }
-    }
+    fun getRecentCategoryIds(projectId: String, limit: Int = 6): Flow<List<String>> =
+        expenseDao.getRecentCategoryIdsForProject(projectId, limit)
 
-    fun getCategorySpendingForProject(
-        projectId: String,
-        startDate: Long? = null,
-        endDate: Long? = null,
-        categoryIds: Set<String>? = null
-    ): Flow<List<CategorySpending>> {
-        val filterCategories = !categoryIds.isNullOrEmpty()
-        val catList = categoryIds?.toList() ?: emptyList()
-        return expenseDao.getCategorySpendingForProject(
-            projectId = projectId,
-            startDate = startDate,
-            endDate = endDate,
-            filterCategories = filterCategories,
-            categoryIds = catList
-        ).map { entities ->
-            entities.map { it.toDomainModel() }
-        }
-    }
+    fun getPayees(): Flow<List<String>> = expenseDao.getPayees()
 
-    fun getSubcategorySpendingForCategory(
-        projectId: String,
-        categoryId: String,
-        startDate: Long? = null,
-        endDate: Long? = null,
-        categoryIds: Set<String>? = null
-    ): Flow<List<SubcategorySpending>> {
-        val filterCategories = !categoryIds.isNullOrEmpty()
-        val catList = categoryIds?.toList() ?: emptyList()
-        return expenseDao.getSubcategorySpendingForCategory(
-            projectId = projectId,
-            categoryId = categoryId,
-            startDate = startDate,
-            endDate = endDate,
-            filterCategories = filterCategories,
-            categoryIds = catList
-        ).map { entities ->
-            entities.map { it.toDomainModel() }
-        }
-    }
+    fun getCategoryUsage(): Flow<Map<String, Int>> =
+        expenseDao.getCategoryUsage().map { list -> list.associate { it.id to it.count } }
 
-    fun getSpendingOverTimeForProject(
-        projectId: String,
-        grouping: TimeGrouping,
-        startDate: Long? = null,
-        endDate: Long? = null,
-        categoryIds: Set<String>? = null
-    ): Flow<List<SpendingOverTimePoint>> {
-        val filterCategories = !categoryIds.isNullOrEmpty()
-        val catList = categoryIds?.toList() ?: emptyList()
-        val flow = when (grouping) {
-            TimeGrouping.DAY -> expenseDao.getSpendingByDayForProject(
-                projectId = projectId,
-                startDate = startDate,
-                endDate = endDate,
-                filterCategories = filterCategories,
-                categoryIds = catList
-            )
-            TimeGrouping.WEEK -> expenseDao.getSpendingByWeekForProject(
-                projectId = projectId,
-                startDate = startDate,
-                endDate = endDate,
-                filterCategories = filterCategories,
-                categoryIds = catList
-            )
-            TimeGrouping.MONTH -> expenseDao.getSpendingByMonthForProject(
-                projectId = projectId,
-                startDate = startDate,
-                endDate = endDate,
-                filterCategories = filterCategories,
-                categoryIds = catList
-            )
-            TimeGrouping.YEAR -> expenseDao.getSpendingByYearForProject(
-                projectId = projectId,
-                startDate = startDate,
-                endDate = endDate,
-                filterCategories = filterCategories,
-                categoryIds = catList
-            )
-        }
-        return flow.map { entities ->
-            entities.map { it.toDomainModel(grouping) }
-        }
-    }
+    fun getSubcategoryUsage(): Flow<Map<String, Int>> =
+        expenseDao.getSubcategoryUsage().map { list -> list.associate { it.id to it.count } }
 
-    fun getExpense(id: String): Flow<Expense?> {
-        return expenseDao.getExpenseById(id).map { entity ->
-            entity?.toDomainModel()
-        }
-    }
-
-    suspend fun createExpense(
-        projectId: String,
-        amount: Long,
-        expenseDate: Long,
-        categoryId: String,
-        subcategoryId: String?,
-        note: String?
-    ): Expense {
-        val now = System.currentTimeMillis()
-        val expenseEntity = ExpenseEntity(
+    suspend fun createExpense(projectId: String, input: ExpenseInput): Expense {
+        val now = clock()
+        val entity = ExpenseEntity(
             id = UUID.randomUUID().toString(),
             projectId = projectId,
-            amount = amount,
-            expenseDate = expenseDate,
-            categoryId = categoryId,
-            subcategoryId = subcategoryId?.ifEmpty { null },
-            note = note?.trim()?.ifEmpty { null },
+            amount = input.amount,
+            expenseDate = input.expenseDate,
+            categoryId = input.categoryId,
+            subcategoryId = input.subcategoryId?.ifEmpty { null },
+            note = input.note?.trim()?.ifEmpty { null },
             createdAt = now,
-            updatedAt = now
+            updatedAt = now,
+            payee = input.payee?.trim()?.ifEmpty { null }
         )
-        expenseDao.insertExpense(expenseEntity)
-        return expenseEntity.toDomainModel()
+        expenseDao.insertExpense(entity)
+        return entity.toDomainModel()
     }
 
-    suspend fun updateExpense(
-        id: String,
-        amount: Long,
-        expenseDate: Long,
-        categoryId: String,
-        subcategoryId: String?,
-        note: String?
-    ) {
+    suspend fun updateExpense(id: String, input: ExpenseInput) {
         val existing = expenseDao.getExpenseByIdDirect(id) ?: return
-        val now = System.currentTimeMillis()
-        val updated = existing.copy(
-            amount = amount,
-            expenseDate = expenseDate,
-            categoryId = categoryId,
-            subcategoryId = subcategoryId?.ifEmpty { null },
-            note = note?.trim()?.ifEmpty { null },
-            updatedAt = now
+        expenseDao.updateExpense(
+            existing.copy(
+                amount = input.amount,
+                expenseDate = input.expenseDate,
+                categoryId = input.categoryId,
+                subcategoryId = input.subcategoryId?.ifEmpty { null },
+                note = input.note?.trim()?.ifEmpty { null },
+                payee = input.payee?.trim()?.ifEmpty { null },
+                updatedAt = clock()
+            )
         )
-        expenseDao.updateExpense(updated)
     }
 
     suspend fun deleteExpense(id: String) {
         expenseDao.deleteExpenseById(id)
     }
 
-    suspend fun getRecentCategoryIdsForProject(projectId: String, limit: Int = 5): List<String> {
-        return expenseDao.getRecentCategoryIdsForProjectDirect(projectId, limit)
+    /** Puts a deleted expense back exactly as it was (undo). */
+    suspend fun restoreExpense(expense: Expense) {
+        expenseDao.upsertExpense(expense.toEntity())
     }
 
-    fun getRecentCategoryIdsForProjectFlow(projectId: String, limit: Int = 5): Flow<List<String>> {
-        return expenseDao.getExpensesForProject(projectId).map {
-            expenseDao.getRecentCategoryIdsForProjectDirect(projectId, limit)
-        }
-    }
+    // region Statistics
+
+    private val StatisticsFilterState.filterCategories get() = selectedCategoryIds.isNotEmpty()
+    private val StatisticsFilterState.categoryList get() = selectedCategoryIds.toList()
+
+    fun getSummaryStats(projectId: String, filter: StatisticsFilterState = StatisticsFilterState()): Flow<ProjectSummaryStats> =
+        expenseDao.getSummaryStats(projectId, filter.startDate, filter.endDate, filter.filterCategories, filter.categoryList)
+            .map { it.toDomainModel() }
+
+    fun getCategorySpending(projectId: String, filter: StatisticsFilterState = StatisticsFilterState()): Flow<List<CategorySpending>> =
+        expenseDao.getCategorySpending(projectId, filter.startDate, filter.endDate, filter.filterCategories, filter.categoryList)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    fun getSubcategorySpending(projectId: String, categoryId: String, filter: StatisticsFilterState = StatisticsFilterState()): Flow<List<SubcategorySpending>> =
+        expenseDao.getSubcategorySpending(projectId, categoryId, filter.startDate, filter.endDate)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    fun getDailyTotals(projectId: String, filter: StatisticsFilterState = StatisticsFilterState()): Flow<List<DailyTotal>> =
+        expenseDao.getDailyTotals(projectId, filter.startDate, filter.endDate, filter.filterCategories, filter.categoryList)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    fun getTopPayees(projectId: String, filter: StatisticsFilterState = StatisticsFilterState(), limit: Int = 5): Flow<List<PayeeSpending>> =
+        expenseDao.getTopPayees(projectId, filter.startDate, filter.endDate, filter.filterCategories, filter.categoryList, limit)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    fun getLargestExpenses(projectId: String, filter: StatisticsFilterState = StatisticsFilterState(), limit: Int = 5): Flow<List<Expense>> =
+        expenseDao.getLargestExpenses(projectId, filter.startDate, filter.endDate, filter.filterCategories, filter.categoryList, limit)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    // endregion
 }

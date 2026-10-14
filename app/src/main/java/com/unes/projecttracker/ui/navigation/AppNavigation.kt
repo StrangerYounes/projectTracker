@@ -1,306 +1,156 @@
 package com.unes.projecttracker.ui.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.unes.projecttracker.data.local.AppDatabase
-import com.unes.projecttracker.data.repository.BackupRepository
-import com.unes.projecttracker.data.repository.CategoryRepository
-import com.unes.projecttracker.data.repository.ExpenseRepository
-import com.unes.projecttracker.data.repository.ProjectRepository
+import com.unes.projecttracker.AppContainer
 import com.unes.projecttracker.ui.category.CategoriesScreen
 import com.unes.projecttracker.ui.category.CategoriesViewModel
 import com.unes.projecttracker.ui.category.CategoryDetailScreen
 import com.unes.projecttracker.ui.category.CategoryDetailViewModel
-import com.unes.projecttracker.ui.project.DeleteProjectDialog
+import com.unes.projecttracker.ui.home.HomeScreen
+import com.unes.projecttracker.ui.home.HomeViewModel
 import com.unes.projecttracker.ui.project.ProjectDetailScreen
 import com.unes.projecttracker.ui.project.ProjectDetailViewModel
-import com.unes.projecttracker.ui.project.ProjectFormDialog
-import com.unes.projecttracker.ui.project.ProjectListScreen
-import com.unes.projecttracker.ui.project.ProjectStatisticsScreen
-import com.unes.projecttracker.ui.project.ProjectStatisticsViewModel
-import com.unes.projecttracker.ui.project.ProjectViewModel
+import com.unes.projecttracker.ui.settings.SettingsScreen
+import com.unes.projecttracker.ui.settings.SettingsViewModel
+import com.unes.projecttracker.ui.stats.StatisticsScreen
+import com.unes.projecttracker.ui.stats.StatisticsViewModel
+import kotlinx.coroutines.flow.first
 
-object Screen {
-    const val ProjectList = "project_list"
-    const val ProjectDetail = "project_detail/{projectId}"
-    const val ProjectStatistics = "project_statistics/{projectId}"
-    const val Categories = "categories"
-    const val CategoryDetail = "categories/{categoryId}"
-    fun projectDetail(projectId: String) = "project_detail/$projectId"
-    fun projectStatistics(projectId: String) = "project_statistics/$projectId"
-    fun categoryDetail(categoryId: String) = "categories/$categoryId"
+object Routes {
+    const val HOME = "home"
+    const val PROJECT = "project/{projectId}?add={add}"
+    const val STATS = "stats/{projectId}"
+    const val SETTINGS = "settings"
+    const val CATEGORIES = "categories"
+    const val CATEGORY = "category/{categoryId}"
+
+    fun project(id: String, add: Boolean = false) = "project/$id?add=$add"
+    fun stats(id: String) = "stats/$id"
+    fun category(id: String) = "category/$id"
 }
+
+private const val ANIM_MS = 280
 
 @Composable
 fun AppNavigation(
-    viewModel: ProjectViewModel
+    container: AppContainer,
+    addExpenseRequest: Int,
+    navController: NavHostController = rememberNavController()
 ) {
-    val navController = rememberNavController()
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    var startupHandled by rememberSaveable { mutableStateOf(false) }
+    var handledAddRequest by rememberSaveable { mutableIntStateOf(0) }
 
-    var hasEvaluatedInitialDestination by remember { mutableStateOf(false) }
-
-    LaunchedEffect(uiState.isLoading, uiState.projects) {
-        if (!uiState.isLoading && !hasEvaluatedInitialDestination) {
-            hasEvaluatedInitialDestination = true
-            if (uiState.projects.size == 1) {
-                val singleProjectId = uiState.projects.first().id
-                navController.navigate(Screen.projectDetail(singleProjectId)) {
-                    popUpTo(Screen.ProjectList) { inclusive = false }
-                }
+    // On first launch, open the only active project directly (common single-project use).
+    // A launcher "Add expense" shortcut opens the last used project with the editor.
+    LaunchedEffect(addExpenseRequest) {
+        val wantsAdd = addExpenseRequest > handledAddRequest
+        if (startupHandled && !wantsAdd) return@LaunchedEffect
+        val active = container.projectRepository.getProjectOverviews().first()
+            .filter { !it.project.isArchived }
+            .map { it.project.id }
+        val lastId = container.settingsRepository.settings.value.lastProjectId?.takeIf { it in active }
+        val target = when {
+            wantsAdd -> lastId ?: active.singleOrNull() ?: active.firstOrNull()
+            active.size == 1 -> active.single()
+            else -> null
+        }
+        startupHandled = true
+        handledAddRequest = addExpenseRequest
+        if (target != null) {
+            navController.navigate(Routes.project(target, add = wantsAdd)) {
+                popUpTo(Routes.HOME)
+                launchSingleTop = true
             }
         }
-    }
-
-    LaunchedEffect(uiState.navigateToProjectList) {
-        if (uiState.navigateToProjectList) {
-            navController.navigate(Screen.ProjectList) {
-                popUpTo(Screen.ProjectList) { inclusive = true }
-            }
-            viewModel.clearNavigateToProjectList()
-        }
-    }
-
-    if (uiState.isLoading && !hasEvaluatedInitialDestination) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
-        }
-        return
     }
 
     NavHost(
         navController = navController,
-        startDestination = Screen.ProjectList
+        startDestination = Routes.HOME,
+        enterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(ANIM_MS), initialOffset = { it / 5 }) + fadeIn(tween(ANIM_MS)) },
+        exitTransition = { fadeOut(tween(ANIM_MS / 2)) },
+        popEnterTransition = { fadeIn(tween(ANIM_MS)) },
+        popExitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(ANIM_MS), targetOffset = { it / 5 }) + fadeOut(tween(ANIM_MS)) }
     ) {
-        composable(Screen.ProjectList) {
-            ProjectListScreen(
-                uiState = uiState,
-                onProjectClick = { projectId ->
-                    navController.navigate(Screen.projectDetail(projectId))
-                },
-                onCreateProjectClick = {
-                    viewModel.openCreateDialog()
-                },
-                onEditProjectClick = { project ->
-                    viewModel.openEditDialog(project)
-                },
-                onDeleteProjectClick = { project ->
-                    viewModel.requestDeleteProject(project)
-                },
-                onExportAllClick = { uri ->
-                    viewModel.exportAll(context, uri)
-                },
-                onExportProjectClick = { project, uri ->
-                    viewModel.exportProject(context, project.id, uri)
-                },
-                onImportClick = { uri ->
-                    viewModel.importBackup(context, uri)
-                },
-                onNavigateToCategories = {
-                    navController.navigate(Screen.Categories)
-                },
-                onSnackbarDismissed = {
-                    viewModel.clearSnackbarMessage()
-                }
+        composable(Routes.HOME) {
+            HomeScreen(
+                viewModel = viewModel(factory = HomeViewModel.Factory),
+                onOpenProject = { navController.navigate(Routes.project(it)) { launchSingleTop = true } },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) }
             )
         }
 
         composable(
-            route = Screen.ProjectDetail,
+            route = Routes.PROJECT,
             arguments = listOf(
-                navArgument("projectId") { type = NavType.StringType }
+                navArgument(ProjectDetailViewModel.ARG_PROJECT_ID) { type = NavType.StringType },
+                navArgument(ProjectDetailViewModel.ARG_ADD) { type = NavType.BoolType; defaultValue = false }
             )
-        ) { backStackEntry ->
-            val projectId = backStackEntry.arguments?.getString("projectId") ?: ""
-            val database = remember { AppDatabase.getDatabase(context) }
-
-            val detailViewModel: ProjectDetailViewModel = viewModel(
-                key = projectId,
-                factory = ProjectDetailViewModel.Factory(
-                    projectId = projectId,
-                    projectRepository = ProjectRepository(database.projectDao()),
-                    expenseRepository = ExpenseRepository(database.expenseDao()),
-                    categoryRepository = CategoryRepository(database.categoryDao()),
-                    expenseDao = database.expenseDao(),
-                    backupRepository = BackupRepository(database.projectDao(), database.categoryDao(), database.expenseDao())
-                )
-            )
-            val detailUiState by detailViewModel.uiState.collectAsStateWithLifecycle()
-
+        ) { entry ->
+            val projectId = entry.arguments?.getString(ProjectDetailViewModel.ARG_PROJECT_ID).orEmpty()
             ProjectDetailScreen(
-                uiState = detailUiState,
-                onBackClick = {
-                    if (navController.previousBackStackEntry != null) {
-                        navController.popBackStack()
-                    } else {
-                        navController.navigate(Screen.ProjectList) {
-                            popUpTo(Screen.ProjectList) { inclusive = true }
-                        }
+                viewModel = viewModel(factory = ProjectDetailViewModel.Factory),
+                onBack = {
+                    if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+                        navController.navigate(Routes.HOME) { popUpTo(0) }
                     }
                 },
-                onAddExpenseClick = { detailViewModel.openAddExpenseDialog() },
-                onEditExpenseClick = { expense -> detailViewModel.openEditExpenseDialog(expense) },
-                onDeleteExpenseClick = { expense -> detailViewModel.deleteExpense(expense) },
-                onDismissExpenseDialog = { detailViewModel.closeAddEditExpenseDialog() },
-                onSaveExpense = { detailViewModel.saveExpense() },
-                onAmountChanged = { amount -> detailViewModel.onAmountChanged(amount) },
-                onDateChanged = { epochDay -> detailViewModel.onDateChanged(epochDay) },
-                onCategorySelected = { category -> detailViewModel.onCategorySelected(category) },
-                onSubcategorySelected = { subcategory -> detailViewModel.onSubcategorySelected(subcategory) },
-                onNoteChanged = { note -> detailViewModel.onNoteChanged(note) },
-                onUndoDelete = { detailViewModel.undoDeleteExpense() },
-                onSnackbarDismissed = { detailViewModel.clearSnackbarMessage() },
-                onNavigateToCategories = {
-                    navController.navigate(Screen.Categories)
-                },
-                onNavigateToStatistics = {
-                    navController.navigate(Screen.projectStatistics(projectId))
-                },
-                onExportProjectClick = { uri ->
-                    detailViewModel.exportProject(context, uri)
-                },
-                onDuplicateExpense = { detailViewModel.duplicateExpense() }
+                onOpenStatistics = { navController.navigate(Routes.stats(projectId)) },
+                onManageCategories = { navController.navigate(Routes.CATEGORIES) }
             )
         }
 
         composable(
-            route = Screen.ProjectStatistics,
-            arguments = listOf(
-                navArgument("projectId") { type = NavType.StringType }
-            )
-        ) { backStackEntry ->
-            val projectId = backStackEntry.arguments?.getString("projectId") ?: ""
-            val database = remember { AppDatabase.getDatabase(context) }
-
-            val statsViewModel: ProjectStatisticsViewModel = viewModel(
-                key = projectId,
-                factory = ProjectStatisticsViewModel.Factory(
-                    projectId = projectId,
-                    projectRepository = ProjectRepository(database.projectDao()),
-                    expenseRepository = ExpenseRepository(database.expenseDao()),
-                    categoryRepository = CategoryRepository(database.categoryDao())
-                )
-            )
-            val statsUiState by statsViewModel.uiState.collectAsStateWithLifecycle()
-
-            ProjectStatisticsScreen(
-                uiState = statsUiState,
-                onBackClick = { navController.popBackStack() },
-                onSetTimeGrouping = { statsViewModel.setTimeGrouping(it) },
-                onOpenFilterSheet = { statsViewModel.openFilterSheet(it) },
-                onCloseFilterSheet = { statsViewModel.closeFilterSheet() },
-                onSetDateRange = { start, end -> statsViewModel.setDateRange(start, end) },
-                onToggleCategorySelection = { statsViewModel.toggleCategorySelection(it) },
-                onClearCategories = { statsViewModel.clearCategories() },
-                onClearFilters = { statsViewModel.clearFilters() },
-                onToggleCategoryExpanded = { statsViewModel.toggleCategoryExpanded(it) }
+            route = Routes.STATS,
+            arguments = listOf(navArgument(StatisticsViewModel.ARG_PROJECT_ID) { type = NavType.StringType })
+        ) {
+            StatisticsScreen(
+                viewModel = viewModel(factory = StatisticsViewModel.Factory),
+                onBack = { navController.popBackStack() }
             )
         }
 
-        composable(Screen.Categories) {
-            val database = remember { AppDatabase.getDatabase(context) }
-            val categoriesViewModel: CategoriesViewModel = viewModel(
-                factory = CategoriesViewModel.Factory(CategoryRepository(database.categoryDao()))
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
+                viewModel = viewModel(factory = SettingsViewModel.Factory),
+                onBack = { navController.popBackStack() },
+                onOpenCategories = { navController.navigate(Routes.CATEGORIES) }
             )
-            val categoriesUiState by categoriesViewModel.uiState.collectAsStateWithLifecycle()
+        }
 
+        composable(Routes.CATEGORIES) {
             CategoriesScreen(
-                uiState = categoriesUiState,
-                onBackClick = { navController.popBackStack() },
-                onToggleShowArchived = { categoriesViewModel.toggleShowArchived(it) },
-                onCreateCategoryClick = { categoriesViewModel.openCreateDialog() },
-                onEditCategoryClick = { categoriesViewModel.openEditDialog(it) },
-                onCategoryClick = { category ->
-                    navController.navigate(Screen.categoryDetail(category.id))
-                },
-                onArchiveCategoryClick = { categoriesViewModel.requestArchiveCategory(it) },
-                onRestoreCategoryClick = { categoriesViewModel.restoreCategory(it) },
-                onDismissDialog = { categoriesViewModel.closeDialog() },
-                onSaveCategory = { id, name, icon, color -> categoriesViewModel.saveCategory(id, name, icon, color) },
-                onNameChanged = { categoriesViewModel.clearNameValidationError() },
-                onCancelArchive = { categoriesViewModel.cancelArchiveCategory() },
-                onConfirmArchive = { categoriesViewModel.confirmArchiveCategory() },
-                onSnackbarDismissed = { categoriesViewModel.clearSnackbarMessage() }
+                viewModel = viewModel(factory = CategoriesViewModel.Factory),
+                onBack = { navController.popBackStack() },
+                onOpenCategory = { navController.navigate(Routes.category(it)) }
             )
         }
 
         composable(
-            route = Screen.CategoryDetail,
-            arguments = listOf(navArgument("categoryId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
-            val database = remember { AppDatabase.getDatabase(context) }
-            val detailViewModel: CategoryDetailViewModel = viewModel(
-                key = categoryId,
-                factory = CategoryDetailViewModel.Factory(categoryId, CategoryRepository(database.categoryDao()))
-            )
-            val detailUiState by detailViewModel.uiState.collectAsStateWithLifecycle()
-
+            route = Routes.CATEGORY,
+            arguments = listOf(navArgument(CategoryDetailViewModel.ARG_CATEGORY_ID) { type = NavType.StringType })
+        ) {
             CategoryDetailScreen(
-                uiState = detailUiState,
-                onBackClick = { navController.popBackStack() },
-                onToggleShowArchived = { detailViewModel.toggleShowArchived(it) },
-                onCreateSubcategoryClick = { detailViewModel.openCreateDialog() },
-                onEditSubcategoryClick = { detailViewModel.openEditDialog(it) },
-                onArchiveSubcategoryClick = { detailViewModel.requestArchiveSubcategory(it) },
-                onRestoreSubcategoryClick = { detailViewModel.restoreSubcategory(it) },
-                onDismissDialog = { detailViewModel.closeDialog() },
-                onSaveSubcategory = { id, name, icon, color -> detailViewModel.saveSubcategory(id, name, icon, color) },
-                onNameChanged = { detailViewModel.clearNameValidationError() },
-                onCancelArchive = { detailViewModel.cancelArchiveSubcategory() },
-                onConfirmArchive = { detailViewModel.confirmArchiveSubcategory() },
-                onSnackbarDismissed = { detailViewModel.clearSnackbarMessage() }
+                viewModel = viewModel(factory = CategoryDetailViewModel.Factory),
+                onBack = { navController.popBackStack() }
             )
         }
-    }
-
-    if (uiState.isCreateDialogOpen || uiState.projectToEdit != null) {
-        ProjectFormDialog(
-            projectToEdit = uiState.projectToEdit,
-            nameValidationError = uiState.nameValidationError,
-            onDismiss = {
-                if (uiState.isCreateDialogOpen) viewModel.closeCreateDialog()
-                if (uiState.projectToEdit != null) viewModel.closeEditDialog()
-            },
-            onSave = { id, name, description, currency ->
-                viewModel.saveProject(id, name, description, currency)
-            },
-            onNameChanged = {
-                viewModel.clearNameValidationError()
-            }
-        )
-    }
-
-    if (uiState.projectToDelete != null) {
-        DeleteProjectDialog(
-            project = uiState.projectToDelete!!,
-            onConfirm = {
-                viewModel.confirmDeleteProject()
-            },
-            onDismiss = {
-                viewModel.cancelDeleteProject()
-            }
-        )
     }
 }

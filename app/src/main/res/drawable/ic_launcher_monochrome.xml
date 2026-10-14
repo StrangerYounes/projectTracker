@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated launcher icon: receipt with a rising bar chart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M40,27 H68 A5,5 0 0 1 73,32 V79 L70,76 L67,79 L64,76 L61,79 L58,76 L55,79 L52,76 L49,79 L46,76 L43,79 L39,76 L35,79 V32 A5,5 0 0 1 40,27 Z M43.25,34 H56.75 A2.25,2.25 0 0 1 59,36.25 V36.25 A2.25,2.25 0 0 1 56.75,38.5 H43.25 A2.25,2.25 0 0 1 41,36.25 V36.25 A2.25,2.25 0 0 1 43.25,34 Z M41,69 V60.75 A1.75,1.75 0 0 1 42.75,59 H46.25 A1.75,1.75 0 0 1 48,60.75 V69 Z M50.5,69 V53.75 A1.75,1.75 0 0 1 52.25,52 H55.75 A1.75,1.75 0 0 1 57.5,53.75 V69 Z M60,69 V44.75 A1.75,1.75 0 0 1 61.75,43 H65.25 A1.75,1.75 0 0 1 67,44.75 V69 Z" />
+</vector>

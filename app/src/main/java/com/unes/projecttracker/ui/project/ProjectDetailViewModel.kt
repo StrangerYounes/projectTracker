@@ -1,357 +1,465 @@
 package com.unes.projecttracker.ui.project
 
-import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.unes.projecttracker.data.local.ExpenseDao
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.unes.projecttracker.data.model.Category
 import com.unes.projecttracker.data.model.Expense
 import com.unes.projecttracker.data.model.Project
 import com.unes.projecttracker.data.model.Subcategory
-import com.unes.projecttracker.data.model.toEntity
-import com.unes.projecttracker.data.repository.BackupRepository
+import com.unes.projecttracker.data.preferences.SettingsRepository
 import com.unes.projecttracker.data.repository.CategoryRepository
+import com.unes.projecttracker.data.repository.DataTransfer
+import com.unes.projecttracker.data.repository.ExpenseInput
 import com.unes.projecttracker.data.repository.ExpenseRepository
+import com.unes.projecttracker.data.repository.ProjectInput
 import com.unes.projecttracker.data.repository.ProjectRepository
+import com.unes.projecttracker.ui.container
+import com.unes.projecttracker.ui.util.AmountExpression
 import com.unes.projecttracker.ui.util.DateUtils
 import com.unes.projecttracker.ui.util.MoneyUtils
+import com.unes.projecttracker.ui.util.UiMessage
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.math.BigDecimal
-import java.util.Currency
+
+data class ExpenseEditorState(
+    /** Null when creating a new expense. */
+    val expenseId: String? = null,
+    val amountText: String = "",
+    val date: Long = DateUtils.todayEpochDay(),
+    val categoryId: String? = null,
+    val subcategoryId: String? = null,
+    val payee: String = "",
+    val note: String = "",
+    val amountError: String? = null,
+    val categoryError: String? = null,
+    /** Incremented after "Save & add another" so the sheet can refocus the amount. */
+    val savedInSession: Int = 0
+) {
+    val isNew: Boolean get() = expenseId == null
+}
+
+enum class RowPosition { SINGLE, FIRST, MIDDLE, LAST }
+
+sealed interface ExpenseListItem {
+    val key: String
+
+    data class MonthHeader(val monthStart: Long, val label: String, val total: Long) : ExpenseListItem {
+        override val key = "m$monthStart"
+    }
+
+    data class DayHeader(val epochDay: Long, val label: String, val total: Long) : ExpenseListItem {
+        override val key = "d$epochDay"
+    }
+
+    data class Row(
+        val expense: Expense,
+        val category: Category?,
+        val subcategory: Subcategory?,
+        val position: RowPosition
+    ) : ExpenseListItem {
+        override val key = expense.id
+    }
+}
 
 data class ProjectDetailUiState(
     val isLoading: Boolean = true,
     val project: Project? = null,
-    val expenses: List<Expense> = emptyList(),
     val totalSpent: Long = 0L,
+    val expenseCount: Int = 0,
+    val spentThisMonth: Long = 0L,
+    val spentLast30Days: Long = 0L,
     val categories: List<Category> = emptyList(),
-    val recentCategories: List<Category> = emptyList(),
-    val isAddEditExpenseDialogOpen: Boolean = false,
-    val expenseToEdit: Expense? = null,
-    val amountInput: String = "",
-    val expenseDateEpochDay: Long = DateUtils.getCurrentEpochDay(),
-    val selectedCategory: Category? = null,
-    val selectedSubcategory: Subcategory? = null,
-    val noteInput: String = "",
-    val amountValidationError: String? = null,
-    val categoryValidationError: String? = null,
-    val snackbarMessage: String? = null,
-    val recentDeletedExpense: Expense? = null
-)
+    /** Categories used in this project, highest spend first (for filter chips). */
+    val usedCategories: List<Category> = emptyList(),
+    val recentCategoryIds: List<String> = emptyList(),
+    val payees: List<String> = emptyList(),
+    val searchQuery: String = "",
+    val isSearchActive: Boolean = false,
+    val categoryFilter: String? = null,
+    val items: List<ExpenseListItem> = emptyList(),
+    val filteredTotal: Long = 0L,
+    val filteredCount: Int = 0,
+    val editor: ExpenseEditorState? = null,
+    val isEditingProject: Boolean = false,
+    val isConfirmingDelete: Boolean = false,
+    val message: UiMessage? = null,
+    val projectDeleted: Boolean = false
+) {
+    val isFiltered: Boolean get() = searchQuery.isNotBlank() || categoryFilter != null
+}
 
 class ProjectDetailViewModel(
     private val projectId: String,
+    openEditorOnStart: Boolean,
     private val projectRepository: ProjectRepository,
     private val expenseRepository: ExpenseRepository,
     private val categoryRepository: CategoryRepository,
-    private val expenseDao: ExpenseDao,
-    private val backupRepository: BackupRepository
+    private val dataTransfer: DataTransfer,
+    private val settingsRepository: SettingsRepository?,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProjectDetailUiState())
     val uiState: StateFlow<ProjectDetailUiState> = _uiState.asStateFlow()
 
+    private val query = MutableStateFlow("")
+    private val categoryFilter = MutableStateFlow<String?>(null)
+    private var lastDeleted: Expense? = null
+    private var pendingOpenEditor = openEditorOnStart
+
+    private data class Derived(
+        val project: Project?,
+        val categories: List<Category>,
+        val items: List<ExpenseListItem>,
+        val total: Long,
+        val count: Int,
+        val month: Long,
+        val last30: Long,
+        val usedCategories: List<Category>,
+        val filteredTotal: Long,
+        val filteredCount: Int,
+        val query: String,
+        val filter: String?
+    )
+
     init {
+        settingsRepository?.setLastProjectId(projectId)
+
         viewModelScope.launch {
             combine(
                 projectRepository.getProject(projectId),
                 expenseRepository.getExpensesForProject(projectId),
-                expenseRepository.getTotalSpentForProject(projectId),
                 categoryRepository.getCategories(includeArchived = true),
-                expenseRepository.getRecentCategoryIdsForProjectFlow(projectId, 5)
-            ) { project, expenses, totalSpent, categories, recentCategoryIds ->
-                val currentState = _uiState.value
-                val updatedSelectedCategory = if (currentState.selectedCategory != null) {
-                    categories.find { it.id == currentState.selectedCategory.id } ?: currentState.selectedCategory
-                } else {
-                    categories.firstOrNull { !it.isArchived } ?: categories.firstOrNull()
+                expenseRepository.getRecentCategoryIds(projectId),
+                combine(query, categoryFilter) { q, f -> q to f }
+            ) { project, expenses, categories, recent, (q, filter) ->
+                derive(project, expenses, categories, q, filter) to recent
+            }.flowOn(computeDispatcher).collect { (d, recent) ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        project = d.project,
+                        categories = d.categories,
+                        recentCategoryIds = recent,
+                        items = d.items,
+                        totalSpent = d.total,
+                        expenseCount = d.count,
+                        spentThisMonth = d.month,
+                        spentLast30Days = d.last30,
+                        usedCategories = d.usedCategories,
+                        filteredTotal = d.filteredTotal,
+                        filteredCount = d.filteredCount,
+                        searchQuery = d.query,
+                        categoryFilter = d.filter
+                    )
                 }
-                val updatedSelectedSubcategory = if (currentState.selectedSubcategory != null && updatedSelectedCategory != null) {
-                    updatedSelectedCategory.subcategories.find { it.id == currentState.selectedSubcategory.id } ?: currentState.selectedSubcategory
-                } else {
-                    null
+                // Opened from the launcher shortcut: wait until categories and recents are known.
+                if (pendingOpenEditor && d.project != null) {
+                    pendingOpenEditor = false
+                    openNewExpense()
                 }
-
-                val recentCategories = recentCategoryIds.mapNotNull { id ->
-                    categories.find { it.id == id && !it.isArchived }
-                }
-
-                ProjectDetailUiState(
-                    isLoading = false,
-                    project = project,
-                    expenses = expenses,
-                    totalSpent = totalSpent,
-                    categories = categories,
-                    recentCategories = recentCategories,
-                    isAddEditExpenseDialogOpen = currentState.isAddEditExpenseDialogOpen,
-                    expenseToEdit = currentState.expenseToEdit,
-                    amountInput = currentState.amountInput,
-                    expenseDateEpochDay = currentState.expenseDateEpochDay,
-                    selectedCategory = updatedSelectedCategory,
-                    selectedSubcategory = updatedSelectedSubcategory,
-                    noteInput = currentState.noteInput,
-                    amountValidationError = currentState.amountValidationError,
-                    categoryValidationError = currentState.categoryValidationError,
-                    snackbarMessage = currentState.snackbarMessage,
-                    recentDeletedExpense = currentState.recentDeletedExpense
-                )
-            }.collect { newState ->
-                _uiState.value = newState
             }
         }
-    }
-
-    fun openAddExpenseDialog() {
-        val defaultCategory = _uiState.value.categories.firstOrNull { !it.isArchived } ?: _uiState.value.categories.firstOrNull()
-        _uiState.update {
-            it.copy(
-                isAddEditExpenseDialogOpen = true,
-                expenseToEdit = null,
-                amountInput = "",
-                expenseDateEpochDay = DateUtils.getCurrentEpochDay(),
-                selectedCategory = defaultCategory,
-                selectedSubcategory = null,
-                noteInput = "",
-                amountValidationError = null,
-                categoryValidationError = null
-            )
+        viewModelScope.launch {
+            expenseRepository.getPayees().collect { payees -> _uiState.update { it.copy(payees = payees) } }
         }
     }
 
-    fun openEditExpenseDialog(expense: Expense) {
-        val project = _uiState.value.project
-        val currencyCode = project?.currency ?: "USD"
-        val amountStr = try {
-            val currency = Currency.getInstance(currencyCode.uppercase())
-            val fractionDigits = currency.defaultFractionDigits.coerceAtLeast(0)
-            BigDecimal(expense.amount).movePointLeft(fractionDigits).toPlainString()
-        } catch (e: Exception) {
-            expense.amount.toString()
+    private fun derive(
+        project: Project?,
+        expenses: List<Expense>,
+        categories: List<Category>,
+        q: String,
+        filter: String?
+    ): Derived {
+        val categoryById = categories.associateBy { it.id }
+        val subcategoryById = categories.flatMap { it.subcategories }.associateBy { it.id }
+        val today = DateUtils.todayEpochDay()
+        val monthStart = DateUtils.monthStart(today)
+
+        var total = 0L
+        var month = 0L
+        var last30 = 0L
+        val spendByCategory = HashMap<String, Long>()
+        for (e in expenses) {
+            total += e.amount
+            if (e.expenseDate >= monthStart) month += e.amount
+            if (e.expenseDate > today - 30) last30 += e.amount
+            spendByCategory[e.categoryId] = (spendByCategory[e.categoryId] ?: 0L) + e.amount
+        }
+        val usedCategories = spendByCategory.entries.sortedByDescending { it.value }.mapNotNull { categoryById[it.key] }
+        // Drop a filter whose category no longer appears in this project.
+        val activeFilter = filter?.takeIf { it in spendByCategory }
+
+        val needle = q.trim()
+        val filtered = expenses.filter { e ->
+            (activeFilter == null || e.categoryId == activeFilter) &&
+                (needle.isEmpty() || matches(e, needle, categoryById[e.categoryId], e.subcategoryId?.let(subcategoryById::get), project))
         }
 
-        val category = _uiState.value.categories.find { it.id == expense.categoryId }
-            ?: _uiState.value.categories.firstOrNull()
-        val subcategory = category?.subcategories?.find { it.id == expense.subcategoryId }
-
-        _uiState.update {
-            it.copy(
-                isAddEditExpenseDialogOpen = true,
-                expenseToEdit = expense,
-                amountInput = amountStr,
-                expenseDateEpochDay = expense.expenseDate,
-                selectedCategory = category,
-                selectedSubcategory = subcategory,
-                noteInput = expense.note ?: "",
-                amountValidationError = null,
-                categoryValidationError = null
-            )
+        val items = ArrayList<ExpenseListItem>(filtered.size + 32)
+        // Expenses arrive sorted by date desc.
+        val byMonth = filtered.groupBy { DateUtils.monthStart(it.expenseDate) }
+        for ((mStart, monthExpenses) in byMonth) {
+            items += ExpenseListItem.MonthHeader(mStart, DateUtils.formatMonthYear(mStart), monthExpenses.sumOf { it.amount })
+            for ((day, dayExpenses) in monthExpenses.groupBy { it.expenseDate }) {
+                items += ExpenseListItem.DayHeader(day, DateUtils.formatDayHeader(day), dayExpenses.sumOf { it.amount })
+                dayExpenses.forEachIndexed { index, e ->
+                    val position = when {
+                        dayExpenses.size == 1 -> RowPosition.SINGLE
+                        index == 0 -> RowPosition.FIRST
+                        index == dayExpenses.lastIndex -> RowPosition.LAST
+                        else -> RowPosition.MIDDLE
+                    }
+                    items += ExpenseListItem.Row(e, categoryById[e.categoryId], e.subcategoryId?.let(subcategoryById::get), position)
+                }
+            }
         }
+
+        return Derived(
+            project = project,
+            categories = categories,
+            items = items,
+            total = total,
+            count = expenses.size,
+            month = month,
+            last30 = last30,
+            usedCategories = usedCategories,
+            filteredTotal = filtered.sumOf { it.amount },
+            filteredCount = filtered.size,
+            query = q,
+            filter = activeFilter
+        )
     }
 
-    fun closeAddEditExpenseDialog() {
-        _uiState.update {
-            it.copy(
-                isAddEditExpenseDialogOpen = false,
-                expenseToEdit = null,
-                selectedSubcategory = null,
-                amountValidationError = null,
-                categoryValidationError = null
-            )
-        }
+    private fun matches(e: Expense, needle: String, category: Category?, sub: Subcategory?, project: Project?): Boolean {
+        fun String?.has() = this?.contains(needle, ignoreCase = true) == true
+        if (e.note.has() || e.payee.has() || category?.name.has() || sub?.name.has()) return true
+        val currency = project?.currency ?: return false
+        // Allow searching by amount, e.g. "125" or "125.5".
+        val digits = needle.filter { it.isDigit() || it == '.' || it == ',' }
+        return digits.isNotEmpty() && digits.length == needle.length &&
+            MoneyUtils.toPlainString(e.amount, currency).startsWith(digits.replace(',', '.'))
     }
 
-    fun duplicateExpense() {
-        val expense = _uiState.value.expenseToEdit ?: return
-        val category = _uiState.value.categories.find { it.id == expense.categoryId }
-            ?: _uiState.value.categories.firstOrNull()
-        val subcategory = category?.subcategories?.find { it.id == expense.subcategoryId }
+    // region Search & filter
 
-        _uiState.update {
-            it.copy(
-                expenseToEdit = null,
-                expenseDateEpochDay = expense.expenseDate,
-                selectedCategory = category,
-                selectedSubcategory = subcategory,
-                amountValidationError = null,
-                categoryValidationError = null
-            )
-        }
+    fun setSearchActive(active: Boolean) {
+        _uiState.update { it.copy(isSearchActive = active) }
+        if (!active) query.value = ""
     }
 
-    fun onAmountChanged(amount: String) {
-        _uiState.update {
-            it.copy(
-                amountInput = amount,
-                amountValidationError = null
-            )
-        }
+    fun setQuery(text: String) {
+        query.value = text
+        _uiState.update { it.copy(searchQuery = text) }
     }
 
-    fun onDateChanged(epochDay: Long) {
-        _uiState.update {
-            it.copy(expenseDateEpochDay = epochDay)
-        }
+    fun setCategoryFilter(categoryId: String?) {
+        categoryFilter.value = categoryId
+        _uiState.update { it.copy(categoryFilter = categoryId) }
     }
 
-    fun onCategorySelected(category: Category) {
-        _uiState.update {
-            val subcategoryBelongs = it.selectedSubcategory?.categoryId == category.id
-            it.copy(
-                selectedCategory = category,
-                selectedSubcategory = if (subcategoryBelongs) it.selectedSubcategory else null,
-                categoryValidationError = null
-            )
-        }
-    }
+    // endregion
 
-    fun onSubcategorySelected(subcategory: Subcategory?) {
-        _uiState.update {
-            it.copy(selectedSubcategory = subcategory)
-        }
-    }
+    // region Expense editor
 
-    fun onNoteChanged(note: String) {
-        _uiState.update {
-            it.copy(noteInput = note)
-        }
-    }
-
-    fun saveExpense(): Boolean {
+    private fun defaultCategoryId(): String? {
         val state = _uiState.value
-        val project = state.project ?: return false
-        val amountInput = state.amountInput.trim()
-        val category = state.selectedCategory
+        val active = state.categories.filter { !it.isArchived }
+        return state.recentCategoryIds.firstOrNull { id -> active.any { it.id == id } } ?: active.firstOrNull()?.id
+    }
 
-        var hasError = false
-        var amountError: String? = null
-        var categoryError: String? = null
+    fun openNewExpense() {
+        _uiState.update { it.copy(editor = ExpenseEditorState(date = DateUtils.todayEpochDay(), categoryId = defaultCategoryId())) }
+    }
 
-        val minorUnits = MoneyUtils.parseAmountToMinorUnits(amountInput, project.currency)
-        if (amountInput.isEmpty()) {
-            amountError = "Amount is required"
-            hasError = true
-        } else if (minorUnits == null || minorUnits <= 0) {
-            amountError = "Invalid amount"
-            hasError = true
+    fun openExpense(expense: Expense) {
+        val currency = _uiState.value.project?.currency ?: return
+        _uiState.update {
+            it.copy(
+                editor = ExpenseEditorState(
+                    expenseId = expense.id,
+                    amountText = MoneyUtils.toInputString(expense.amount, currency),
+                    date = expense.expenseDate,
+                    categoryId = expense.categoryId,
+                    subcategoryId = expense.subcategoryId,
+                    payee = expense.payee.orEmpty(),
+                    note = expense.note.orEmpty()
+                )
+            )
+        }
+    }
+
+    fun closeEditor() = _uiState.update { it.copy(editor = null) }
+
+    private fun updateEditor(transform: (ExpenseEditorState) -> ExpenseEditorState) {
+        _uiState.update { state -> state.editor?.let { state.copy(editor = transform(it)) } ?: state }
+    }
+
+    fun onAmountChanged(text: String) = updateEditor { it.copy(amountText = text, amountError = null) }
+    fun onDateChanged(epochDay: Long) = updateEditor { it.copy(date = epochDay) }
+    fun onPayeeChanged(text: String) = updateEditor { it.copy(payee = text) }
+    fun onNoteChanged(text: String) = updateEditor { it.copy(note = text) }
+
+    fun onCategorySelected(categoryId: String) = updateEditor { editor ->
+        val keepSub = editor.subcategoryId != null &&
+            _uiState.value.categories.find { it.id == categoryId }?.subcategories?.any { it.id == editor.subcategoryId } == true
+        editor.copy(categoryId = categoryId, subcategoryId = if (keepSub) editor.subcategoryId else null, categoryError = null)
+    }
+
+    fun onSubcategorySelected(subcategoryId: String?) = updateEditor { it.copy(subcategoryId = subcategoryId) }
+
+    /** Turns the open expense into a new, unsaved copy. */
+    fun duplicateExpense() = updateEditor { it.copy(expenseId = null, amountError = null, categoryError = null) }
+
+    fun saveExpense(addAnother: Boolean = false) {
+        val state = _uiState.value
+        val editor = state.editor ?: return
+        val project = state.project ?: return
+
+        val minor = MoneyUtils.parseAmountToMinorUnits(editor.amountText, project.currency)
+        val amountError = when {
+            editor.amountText.isBlank() -> "Enter an amount"
+            minor == null -> "That doesn't look like a number"
+            minor <= 0 -> "The amount must be more than zero"
+            else -> null
+        }
+        val categoryError = if (editor.categoryId == null) "Pick a category" else null
+        if (amountError != null || categoryError != null) {
+            updateEditor { it.copy(amountError = amountError, categoryError = categoryError) }
+            return
         }
 
-        if (category == null) {
-            categoryError = "Category is required"
-            hasError = true
+        val input = ExpenseInput(
+            amount = minor!!,
+            expenseDate = editor.date,
+            categoryId = editor.categoryId!!,
+            subcategoryId = editor.subcategoryId,
+            note = editor.note,
+            payee = editor.payee
+        )
+        viewModelScope.launch {
+            if (editor.isNew) expenseRepository.createExpense(projectId, input)
+            else expenseRepository.updateExpense(editor.expenseId!!, input)
         }
 
-        if (hasError) {
+        val savedText = MoneyUtils.formatAmount(minor, project.currency)
+        if (addAnother) {
+            // Keep date and category: batches are usually entered for the same day.
+            updateEditor {
+                ExpenseEditorState(
+                    date = it.date,
+                    categoryId = it.categoryId,
+                    savedInSession = it.savedInSession + 1
+                )
+            }
+            _uiState.update { it.copy(message = UiMessage("Saved $savedText")) }
+        } else {
             _uiState.update {
                 it.copy(
-                    amountValidationError = amountError,
-                    categoryValidationError = categoryError
-                )
-            }
-            return false
-        }
-
-        viewModelScope.launch {
-            if (state.expenseToEdit == null) {
-                expenseRepository.createExpense(
-                    projectId = projectId,
-                    amount = minorUnits!!,
-                    expenseDate = state.expenseDateEpochDay,
-                    categoryId = category!!.id,
-                    subcategoryId = state.selectedSubcategory?.id,
-                    note = state.noteInput
-                )
-            } else {
-                expenseRepository.updateExpense(
-                    id = state.expenseToEdit.id,
-                    amount = minorUnits!!,
-                    expenseDate = state.expenseDateEpochDay,
-                    categoryId = category!!.id,
-                    subcategoryId = state.selectedSubcategory?.id,
-                    note = state.noteInput
+                    editor = null,
+                    message = if (editor.isNew && AmountExpression.isExpression(editor.amountText)) UiMessage("Saved $savedText") else it.message
                 )
             }
         }
-        closeAddEditExpenseDialog()
-        return true
     }
 
     fun deleteExpense(expense: Expense) {
+        lastDeleted = expense
+        _uiState.update { it.copy(editor = null, message = UiMessage("Expense deleted", actionLabel = "Undo")) }
+        viewModelScope.launch { expenseRepository.deleteExpense(expense.id) }
+    }
+
+    fun deleteEditingExpense() {
+        val id = _uiState.value.editor?.expenseId ?: return
+        val expense = _uiState.value.items.filterIsInstance<ExpenseListItem.Row>().find { it.expense.id == id }?.expense
+        if (expense != null) deleteExpense(expense) else {
+            _uiState.update { it.copy(editor = null) }
+            viewModelScope.launch { expenseRepository.deleteExpense(id) }
+        }
+    }
+
+    fun undoDelete() {
+        val expense = lastDeleted ?: return
+        lastDeleted = null
+        viewModelScope.launch { expenseRepository.restoreExpense(expense) }
+    }
+
+    // endregion
+
+    // region Project actions
+
+    fun openProjectEditor() = _uiState.update { it.copy(isEditingProject = true) }
+    fun closeProjectEditor() = _uiState.update { it.copy(isEditingProject = false) }
+
+    fun saveProject(input: ProjectInput) {
+        _uiState.update { it.copy(isEditingProject = false) }
+        viewModelScope.launch { projectRepository.updateProject(projectId, input) }
+    }
+
+    fun toggleArchived() {
+        val project = _uiState.value.project ?: return
         viewModelScope.launch {
-            expenseRepository.deleteExpense(expense.id)
+            projectRepository.setArchived(projectId, !project.isArchived)
             _uiState.update {
-                it.copy(
-                    recentDeletedExpense = expense,
-                    snackbarMessage = "Expense deleted"
+                it.copy(message = UiMessage(if (project.isArchived) "Project restored" else "Project archived. Find it at the bottom of your project list."))
+            }
+        }
+    }
+
+    fun requestDeleteProject() = _uiState.update { it.copy(isConfirmingDelete = true) }
+    fun cancelDeleteProject() = _uiState.update { it.copy(isConfirmingDelete = false) }
+
+    fun confirmDeleteProject() {
+        _uiState.update { it.copy(isConfirmingDelete = false) }
+        viewModelScope.launch {
+            projectRepository.deleteProject(projectId)
+            if (settingsRepository?.settings?.value?.lastProjectId == projectId) settingsRepository.setLastProjectId(null)
+            _uiState.update { it.copy(projectDeleted = true) }
+        }
+    }
+
+    fun exportJson(uri: Uri) = viewModelScope.launch {
+        _uiState.update { it.copy(message = UiMessage(dataTransfer.backupProject(projectId, uri))) }
+    }
+
+    fun exportCsv(uri: Uri) = viewModelScope.launch {
+        _uiState.update { it.copy(message = UiMessage(dataTransfer.exportCsv(projectId, uri))) }
+    }
+
+    // endregion
+
+    fun onMessageShown() = _uiState.update { it.copy(message = null) }
+
+    companion object {
+        const val ARG_PROJECT_ID = "projectId"
+        const val ARG_ADD = "add"
+
+        val Factory = viewModelFactory {
+            initializer {
+                val handle = createSavedStateHandle()
+                val c = container
+                ProjectDetailViewModel(
+                    projectId = checkNotNull(handle.get<String>(ARG_PROJECT_ID)),
+                    openEditorOnStart = handle.get<Boolean>(ARG_ADD) ?: false,
+                    projectRepository = c.projectRepository,
+                    expenseRepository = c.expenseRepository,
+                    categoryRepository = c.categoryRepository,
+                    dataTransfer = c.dataTransfer,
+                    settingsRepository = c.settingsRepository
                 )
             }
-        }
-    }
-
-    fun undoDeleteExpense() {
-        val expense = _uiState.value.recentDeletedExpense ?: return
-        viewModelScope.launch {
-            expenseDao.insertExpense(expense.toEntity())
-            _uiState.update {
-                it.copy(
-                    recentDeletedExpense = null,
-                    snackbarMessage = "Expense restored"
-                )
-            }
-        }
-    }
-
-    fun exportProject(context: Context, uri: Uri) {
-        viewModelScope.launch {
-            try {
-                val jsonString = backupRepository.exportProjectJson(projectId)
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                        outputStream.write(jsonString.toByteArray(Charsets.UTF_8))
-                    } ?: throw IllegalStateException("Could not open output stream")
-                }
-                _uiState.update { it.copy(snackbarMessage = "Project exported successfully") }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(snackbarMessage = "Export failed: ${e.localizedMessage ?: "Unknown error"}") }
-            }
-        }
-    }
-
-    fun clearSnackbarMessage() {
-        _uiState.update {
-            it.copy(snackbarMessage = null)
-        }
-    }
-
-    class Factory(
-        private val projectId: String,
-        private val projectRepository: ProjectRepository,
-        private val expenseRepository: ExpenseRepository,
-        private val categoryRepository: CategoryRepository,
-        private val expenseDao: ExpenseDao,
-        private val backupRepository: BackupRepository
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            if (modelClass.isAssignableFrom(ProjectDetailViewModel::class.java)) {
-                return ProjectDetailViewModel(
-                    projectId,
-                    projectRepository,
-                    expenseRepository,
-                    categoryRepository,
-                    expenseDao,
-                    backupRepository
-                ) as T
-            }
-            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
     }
 }

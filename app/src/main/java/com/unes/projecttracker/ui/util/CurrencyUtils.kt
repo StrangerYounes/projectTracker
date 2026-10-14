@@ -5,50 +5,45 @@ import java.util.Locale
 
 data class CurrencyOption(
     val code: String,
-    val displayName: String,
+    val name: String,
     val symbol: String
-)
+) {
+    val displayName: String get() = "$code - $name"
+}
 
 object CurrencyUtils {
     private val COMMON_CURRENCY_CODES = listOf(
-        "USD", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "CNY", "INR", "BRL"
+        "USD", "EUR", "GBP", "LBP", "AED", "SAR", "JPY", "CAD", "AUD", "CHF", "CNY", "INR", "BRL", "TRY"
     )
 
-    val defaultCurrencyCode: String = "USD"
+    val defaultCurrencyCode: String
+        get() = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull() ?: "USD"
+
+    private fun option(currency: Currency) = CurrencyOption(
+        code = currency.currencyCode,
+        name = currency.getDisplayName(Locale.getDefault()),
+        symbol = currency.getSymbol(Locale.getDefault())
+    )
+
+    val commonCodes: List<String> get() = COMMON_CURRENCY_CODES
 
     val allCurrencyOptions: List<CurrencyOption> by lazy {
-        val availableCurrencies = runCatching {
-            Currency.getAvailableCurrencies()
-        }.getOrDefault(emptySet())
+        val available = runCatching { Currency.getAvailableCurrencies() }.getOrDefault(emptySet())
+        val common = COMMON_CURRENCY_CODES.mapNotNull { code -> runCatching { option(Currency.getInstance(code)) }.getOrNull() }
+        val rest = available.filterNot { it.currencyCode in COMMON_CURRENCY_CODES }.map(::option).sortedBy { it.code }
+        common + rest
+    }
 
-        val commonOptions = COMMON_CURRENCY_CODES.mapNotNull { code ->
-            runCatching {
-                val currency = Currency.getInstance(code)
-                CurrencyOption(
-                    code = currency.currencyCode,
-                    displayName = "${currency.currencyCode} - ${currency.getDisplayName(Locale.getDefault())}",
-                    symbol = currency.getSymbol(Locale.getDefault())
-                )
-            }.getOrNull()
+    fun search(query: String): List<CurrencyOption> {
+        val q = query.trim()
+        if (q.isEmpty()) return allCurrencyOptions
+        return allCurrencyOptions.filter {
+            it.code.contains(q, ignoreCase = true) || it.name.contains(q, ignoreCase = true) || it.symbol == q
         }
-
-        val remainingOptions = availableCurrencies
-            .filterNot { COMMON_CURRENCY_CODES.contains(it.currencyCode) }
-            .map { currency ->
-                CurrencyOption(
-                    code = currency.currencyCode,
-                    displayName = "${currency.currencyCode} - ${currency.getDisplayName(Locale.getDefault())}",
-                    symbol = currency.getSymbol(Locale.getDefault())
-                )
-            }
-            .sortedBy { it.code }
-
-        commonOptions + remainingOptions
     }
 
-    fun getCurrencySymbol(code: String): String {
-        return runCatching {
-            Currency.getInstance(code.uppercase()).getSymbol(Locale.getDefault())
-        }.getOrDefault(code)
-    }
+    fun getCurrencySymbol(code: String): String = MoneyUtils.symbol(code)
+
+    fun displayName(code: String): String =
+        runCatching { Currency.getInstance(code.uppercase()).getDisplayName(Locale.getDefault()) }.getOrDefault(code)
 }

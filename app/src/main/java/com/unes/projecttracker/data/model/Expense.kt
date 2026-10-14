@@ -11,7 +11,8 @@ data class Expense(
     val subcategoryId: String?,
     val note: String?,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val payee: String? = null
 )
 
 fun ExpenseEntity.toDomainModel(): Expense = Expense(
@@ -23,7 +24,8 @@ fun ExpenseEntity.toDomainModel(): Expense = Expense(
     subcategoryId = subcategoryId,
     note = note,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    payee = payee
 )
 
 fun Expense.toEntity(): ExpenseEntity = ExpenseEntity(
@@ -35,5 +37,6 @@ fun Expense.toEntity(): ExpenseEntity = ExpenseEntity(
     subcategoryId = subcategoryId,
     note = note,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    payee = payee
 )

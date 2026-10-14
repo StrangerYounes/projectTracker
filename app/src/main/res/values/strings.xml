@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Project Tracker</string>
+    <string name="shortcut_add_expense">Add expense</string>
+    <string name="shortcut_add_expense_long">Add an expense</string>
 </resources>

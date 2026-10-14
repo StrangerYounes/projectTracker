@@ -4,31 +4,45 @@ import com.unes.projecttracker.data.local.CategoryEntity
 import com.unes.projecttracker.data.local.ExpenseEntity
 import com.unes.projecttracker.data.local.ProjectEntity
 import com.unes.projecttracker.data.local.SubcategoryEntity
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * Backup file format.
+ *
+ * - v1: original format (projects, categories, subcategories, expenses).
+ * - v2: adds optional project budget/icon/color/isArchived, expense payee and export metadata.
+ *
+ * Every field added after v1 has a default, so v1 files decode unchanged. A missing
+ * formatVersion is treated as v1 (v1 exports omitted it because it equalled the default).
+ */
 @Serializable
 data class BackupData(
-    @SerialName("formatVersion")
     val formatVersion: Int = 1,
-    @SerialName("projects")
-    val projects: List<BackupProject>,
-    @SerialName("categories")
-    val categories: List<BackupCategory>,
-    @SerialName("subcategories")
-    val subcategories: List<BackupSubcategory>,
-    @SerialName("expenses")
-    val expenses: List<BackupExpense>
-)
+    val exportedAt: Long? = null,
+    val appVersion: String? = null,
+    val projects: List<BackupProject> = emptyList(),
+    val categories: List<BackupCategory> = emptyList(),
+    val subcategories: List<BackupSubcategory> = emptyList(),
+    val expenses: List<BackupExpense> = emptyList()
+) {
+    companion object {
+        const val CURRENT_VERSION = 2
+        val SUPPORTED_VERSIONS = 1..CURRENT_VERSION
+    }
+}
 
 @Serializable
 data class BackupProject(
     val id: String,
     val name: String,
-    val description: String?,
+    val description: String? = null,
     val currency: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val budget: Long? = null,
+    val iconIdentifier: String? = null,
+    val color: String? = null,
+    val isArchived: Boolean = false
 )
 
 @Serializable
@@ -39,7 +53,7 @@ data class BackupCategory(
     val iconColor: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val isArchived: Boolean
+    val isArchived: Boolean = false
 )
 
 @Serializable
@@ -51,7 +65,7 @@ data class BackupSubcategory(
     val iconColor: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val isArchived: Boolean
+    val isArchived: Boolean = false
 )
 
 @Serializable
@@ -61,10 +75,11 @@ data class BackupExpense(
     val amount: Long, // exact minor-units integer
     val expenseDate: Long, // epoch day
     val categoryId: String,
-    val subcategoryId: String?,
-    val note: String?,
+    val subcategoryId: String? = null,
+    val note: String? = null,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val payee: String? = null
 )
 
 fun ProjectEntity.toBackup(): BackupProject = BackupProject(
@@ -73,7 +88,11 @@ fun ProjectEntity.toBackup(): BackupProject = BackupProject(
     description = description,
     currency = currency,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    budget = budget,
+    iconIdentifier = iconIdentifier,
+    color = color,
+    isArchived = isArchived
 )
 
 fun CategoryEntity.toBackup(): BackupCategory = BackupCategory(
@@ -106,5 +125,19 @@ fun ExpenseEntity.toBackup(): BackupExpense = BackupExpense(
     subcategoryId = subcategoryId,
     note = note,
     createdAt = createdAt,
-    updatedAt = updatedAt
+    updatedAt = updatedAt,
+    payee = payee
+)
+
+fun BackupProject.toEntity() = ProjectEntity(
+    id = id,
+    name = name,
+    description = description,
+    currency = currency,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    budget = budget,
+    iconIdentifier = iconIdentifier,
+    color = color,
+    isArchived = isArchived
 )

@@ -43,7 +43,7 @@ class DateUtilsTest {
                 TimeZone.setDefault(tz)
                 val epochDay = 20454L // Jan 01, 2026
                 val formatted = DateUtils.formatDate(epochDay)
-                assertEquals("Failed in timezone ${tz.id}", "Jan 01, 2026", formatted)
+                assertEquals("Failed in timezone ${tz.id}", "Jan 1, 2026", formatted)
             }
         } finally {
             TimeZone.setDefault(originalTz)

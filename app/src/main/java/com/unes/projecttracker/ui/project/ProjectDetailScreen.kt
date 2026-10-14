@@ -1,6 +1,6 @@
 package com.unes.projecttracker.ui.project
 
-import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,453 +18,653 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import com.unes.projecttracker.ui.util.AppSnackbarHost
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.unes.projecttracker.data.model.Category
-import com.unes.projecttracker.data.model.Expense
-import com.unes.projecttracker.data.model.Subcategory
-import com.unes.projecttracker.ui.util.ColorPalette
-import com.unes.projecttracker.ui.util.CurrencyUtils
+import com.unes.projecttracker.data.model.Project
+import com.unes.projecttracker.data.repository.ExportNames
+import com.unes.projecttracker.ui.components.AppSnackbarHost
+import com.unes.projecttracker.ui.components.BudgetBar
+import com.unes.projecttracker.ui.components.BudgetState
+import com.unes.projecttracker.ui.components.BudgetStatus
+import com.unes.projecttracker.ui.components.CategoryBadge
+import com.unes.projecttracker.ui.components.ConfirmDialog
+import com.unes.projecttracker.ui.components.EmptyState
+import com.unes.projecttracker.ui.components.budgetColor
+import com.unes.projecttracker.ui.theme.tabular
 import com.unes.projecttracker.ui.util.DateUtils
-import com.unes.projecttracker.ui.util.IconRegistry
 import com.unes.projecttracker.ui.util.MoneyUtils
+import com.unes.projecttracker.ui.util.ShowMessages
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectDetailScreen(
-    uiState: ProjectDetailUiState,
-    onBackClick: () -> Unit,
-    onAddExpenseClick: () -> Unit,
-    onEditExpenseClick: (Expense) -> Unit,
-    onDeleteExpenseClick: (Expense) -> Unit,
-    onDismissExpenseDialog: () -> Unit,
-    onSaveExpense: () -> Unit,
-    onAmountChanged: (String) -> Unit,
-    onDateChanged: (Long) -> Unit,
-    onCategorySelected: (Category) -> Unit,
-    onSubcategorySelected: (Subcategory?) -> Unit,
-    onNoteChanged: (String) -> Unit,
-    onUndoDelete: () -> Unit,
-    onSnackbarDismissed: () -> Unit,
-    onNavigateToCategories: () -> Unit,
-    onNavigateToStatistics: () -> Unit,
-    onExportProjectClick: (Uri) -> Unit,
-    onDuplicateExpense: () -> Unit
+    viewModel: ProjectDetailViewModel,
+    onBack: () -> Unit,
+    onOpenStatistics: () -> Unit,
+    onManageCategories: () -> Unit
 ) {
-    val context = LocalContext.current
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex < 2 } }
+    val today = remember { DateUtils.formatIso(DateUtils.todayEpochDay()) }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            onExportProjectClick(uri)
-        }
+    val jsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(viewModel::exportJson)
+    }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        uri?.let(viewModel::exportCsv)
     }
 
-    val snackbarMessage = uiState.snackbarMessage
-    LaunchedEffect(snackbarMessage) {
-        if (snackbarMessage != null) {
-            val result = snackbarHostState.showSnackbar(
-                message = snackbarMessage,
-                actionLabel = if (uiState.recentDeletedExpense != null) "Undo" else null,
-                duration = SnackbarDuration.Short
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                onUndoDelete()
-            }
-            onSnackbarDismissed()
-        }
-    }
+    ShowMessages(state.message, snackbarHostState, viewModel::onMessageShown, onAction = viewModel::undoDelete)
+
+    LaunchedEffect(state.projectDeleted) { if (state.projectDeleted) onBack() }
+    BackHandler(enabled = state.isSearchActive) { viewModel.setSearchActive(false) }
+
+    val project = state.project
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text("Project Details") },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to Project List"
-                        )
-                    }
-                },
-                actions = {
-                    var showMenu by remember { mutableStateOf(false) }
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "More options")
-                    }
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Statistics") },
-                            onClick = {
-                                showMenu = false
-                                onNavigateToStatistics()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Export Project") },
-                            onClick = {
-                                showMenu = false
-                                val projectName = uiState.project?.name ?: "project"
-                                val safeName = projectName.replace("\\s+".toRegex(), "_")
-                                val defaultName = "${safeName}_backup_${System.currentTimeMillis()}.json"
-                                exportLauncher.launch(defaultName)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Manage Categories") },
-                            onClick = {
-                                showMenu = false
-                                onNavigateToCategories()
-                            }
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            if (state.isSearchActive) {
+                SearchBarTop(
+                    query = state.searchQuery,
+                    onQueryChange = viewModel::setQuery,
+                    onClose = { viewModel.setSearchActive(false) }
                 )
-            )
+            } else {
+                TopAppBar(
+                    title = {
+                        Text(project?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to projects")
+                        }
+                    },
+                    actions = {
+                        if (project != null) {
+                            IconButton(onClick = { viewModel.setSearchActive(true) }) {
+                                Icon(Icons.Default.Search, contentDescription = "Search expenses")
+                            }
+                            IconButton(onClick = onOpenStatistics) {
+                                Icon(Icons.Default.Insights, contentDescription = "Statistics")
+                            }
+                            DetailMenu(
+                                project = project,
+                                onEdit = viewModel::openProjectEditor,
+                                onExportJson = { jsonLauncher.launch(ExportNames.backupProject(project.name, today)) },
+                                onExportCsv = { csvLauncher.launch(ExportNames.csvProject(project.name, today)) },
+                                onManageCategories = onManageCategories,
+                                onArchiveToggle = viewModel::toggleArchived,
+                                onDelete = viewModel::requestDeleteProject
+                            )
+                        }
+                    },
+                    scrollBehavior = scrollBehavior
+                )
+            }
         },
         floatingActionButton = {
-            if (uiState.project != null) {
-                FloatingActionButton(
-                    onClick = onAddExpenseClick,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add Expense")
-                }
+            if (project != null && !state.isSearchActive) {
+                ExtendedFloatingActionButton(
+                    text = { Text("Add expense") },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    onClick = viewModel::openNewExpense,
+                    expanded = fabExpanded
+                )
             }
         },
         snackbarHost = { AppSnackbarHost(snackbarHostState) }
-    ) { innerPadding ->
+    ) { padding ->
         Box(
-            modifier = Modifier
+            Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(padding)
         ) {
-            val project = uiState.project
-            if (project == null) {
-                Text(
-                    text = "Project not found.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
+            when {
+                state.isLoading -> Unit
+                project == null -> EmptyState(
+                    icon = Icons.Default.SearchOff,
+                    title = "Project not found",
+                    message = "It may have been deleted.",
+                    primaryActionLabel = "Back to projects",
+                    onPrimaryAction = onBack,
                     modifier = Modifier.align(Alignment.Center)
                 )
-            } else {
-                val currencySymbol = CurrencyUtils.getCurrencySymbol(project.currency)
-                val categoryMap = uiState.categories.associateBy { it.id }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = project.name,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            if (!project.description.isNullOrBlank()) {
-                                Text(
-                                    text = project.description,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ) {
-                                    Text(
-                                        text = "${project.currency} ($currencySymbol)",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = "Total Spent",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                    Text(
-                                        text = MoneyUtils.formatAmount(uiState.totalSpent, project.currency),
-                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (uiState.expenses.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(24.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = "No expenses yet",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Add your first expense to track spending on this project.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(20.dp))
-                                Button(onClick = onAddExpenseClick) {
-                                    Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Add Expense")
-                                }
-                            }
-                        }
-                    } else {
-                        val groupedExpenses = uiState.expenses
-                            .groupBy { it.expenseDate }
-                            .toSortedMap(compareByDescending { it })
-
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            groupedExpenses.forEach { (epochDay, expensesOnDay) ->
-                                item(key = "header_$epochDay") {
-                                    Text(
-                                        text = DateUtils.formatDate(epochDay),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(vertical = 4.dp)
-                                    )
-                                }
-
-                                items(
-                                    items = expensesOnDay,
-                                    key = { it.id }
-                                ) { expense ->
-                                    val category = categoryMap[expense.categoryId]
-                                    val subcategory = category?.subcategories?.find { it.id == expense.subcategoryId }
-                                    ExpenseItemCard(
-                                        expense = expense,
-                                        category = category,
-                                        subcategory = subcategory,
-                                        currencyCode = project.currency,
-                                        onEditClick = { onEditExpenseClick(expense) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                else -> ExpenseList(
+                    state = state,
+                    project = project,
+                    listState = listState,
+                    viewModel = viewModel,
+                    onOpenStatistics = onOpenStatistics
+                )
             }
         }
     }
 
-    if (uiState.isAddEditExpenseDialogOpen && uiState.project != null) {
-        ExpenseFormDialog(
-            expenseToEdit = uiState.expenseToEdit,
-            categories = uiState.categories,
-            recentCategories = uiState.recentCategories,
-            amountInput = uiState.amountInput,
-            expenseDateEpochDay = uiState.expenseDateEpochDay,
-            selectedCategory = uiState.selectedCategory,
-            selectedSubcategory = uiState.selectedSubcategory,
-            noteInput = uiState.noteInput,
-            amountValidationError = uiState.amountValidationError,
-            categoryValidationError = uiState.categoryValidationError,
-            currencySymbol = CurrencyUtils.getCurrencySymbol(uiState.project.currency),
-            onDismiss = onDismissExpenseDialog,
-            onSave = onSaveExpense,
-            onAmountChanged = onAmountChanged,
-            onDateChanged = onDateChanged,
-            onCategorySelected = onCategorySelected,
-            onSubcategorySelected = onSubcategorySelected,
-            onNoteChanged = onNoteChanged,
-            onDelete = uiState.expenseToEdit?.let { expense ->
-                {
-                    onDeleteExpenseClick(expense)
-                    onDismissExpenseDialog()
+    val editor = state.editor
+    if (editor != null && project != null) {
+        ExpenseEditorSheet(
+            editor = editor,
+            currency = project.currency,
+            categories = state.categories,
+            recentCategoryIds = state.recentCategoryIds,
+            payees = state.payees,
+            onDismiss = viewModel::closeEditor,
+            onAmountChanged = viewModel::onAmountChanged,
+            onDateChanged = viewModel::onDateChanged,
+            onCategorySelected = viewModel::onCategorySelected,
+            onSubcategorySelected = viewModel::onSubcategorySelected,
+            onPayeeChanged = viewModel::onPayeeChanged,
+            onNoteChanged = viewModel::onNoteChanged,
+            onSave = viewModel::saveExpense,
+            onDuplicate = viewModel::duplicateExpense,
+            onDelete = viewModel::deleteEditingExpense,
+            onManageCategories = {
+                viewModel.closeEditor()
+                onManageCategories()
+            }
+        )
+    }
+
+    if (state.isEditingProject && project != null) {
+        ProjectEditorSheet(project = project, onDismiss = viewModel::closeProjectEditor, onSave = viewModel::saveProject)
+    }
+
+    if (state.isConfirmingDelete && project != null) {
+        ConfirmDialog(
+            title = "Delete \"${project.name}\"?",
+            message = if (state.expenseCount > 0) {
+                "This permanently deletes the project and its ${state.expenseCount} expenses. Consider archiving it or exporting a backup first."
+            } else "This permanently deletes the project.",
+            confirmLabel = "Delete",
+            destructive = true,
+            icon = Icons.Default.Delete,
+            onConfirm = viewModel::confirmDeleteProject,
+            onDismiss = viewModel::cancelDeleteProject
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExpenseList(
+    state: ProjectDetailUiState,
+    project: Project,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    viewModel: ProjectDetailViewModel,
+    onOpenStatistics: () -> Unit
+) {
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 104.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (!state.isSearchActive) {
+            item(key = "summary") {
+                SummaryCard(state, project, onOpenStatistics, Modifier.padding(top = 4.dp, bottom = 12.dp))
+            }
+            if (project.isArchived) {
+                item(key = "archived") {
+                    ArchivedBanner(onUnarchive = viewModel::toggleArchived)
                 }
-            },
-            onDuplicate = onDuplicateExpense
+            }
+        }
+        if (state.usedCategories.size >= 2) {
+            item(key = "filters") {
+                CategoryFilterRow(
+                    categories = state.usedCategories,
+                    selected = state.categoryFilter,
+                    onSelect = viewModel::setCategoryFilter
+                )
+            }
+        }
+        if (state.isFiltered) {
+            item(key = "results") {
+                Text(
+                    text = if (state.filteredCount == 0) "No matching expenses"
+                    else "${state.filteredCount} ${if (state.filteredCount == 1) "expense" else "expenses"} · " +
+                        MoneyUtils.formatAmount(state.filteredTotal, project.currency),
+                    style = MaterialTheme.typography.labelLarge.tabular,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                )
+            }
+        }
+
+        if (state.expenseCount == 0) {
+            item(key = "empty") {
+                EmptyState(
+                    icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                    title = "No expenses yet",
+                    message = "Log your first expense. Amounts, dates and categories can always be edited later.",
+                    primaryActionLabel = "Add expense",
+                    primaryActionIcon = Icons.Default.Add,
+                    onPrimaryAction = viewModel::openNewExpense,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        state.items.forEach { item ->
+            when (item) {
+                is ExpenseListItem.MonthHeader -> stickyHeader(key = item.key, contentType = "month") {
+                    MonthHeader(item, project.currency)
+                }
+                is ExpenseListItem.DayHeader -> item(key = item.key, contentType = "day") {
+                    DayHeader(item, project.currency, Modifier.animateItem())
+                }
+                is ExpenseListItem.Row -> item(key = item.key, contentType = "row") {
+                    SwipeableExpenseRow(
+                        row = item,
+                        currency = project.currency,
+                        onClick = { viewModel.openExpense(item.expense) },
+                        onDelete = { viewModel.deleteExpense(item.expense) },
+                        modifier = Modifier.animateItem()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    state: ProjectDetailUiState,
+    project: Project,
+    onOpenStatistics: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text("Total spent", style = MaterialTheme.typography.labelLarge)
+            Text(
+                MoneyUtils.formatAmount(state.totalSpent, project.currency),
+                style = MaterialTheme.typography.displaySmall.tabular
+            )
+
+            val budget = project.budget
+            if (budget != null && budget > 0) {
+                val status = BudgetStatus(state.totalSpent, budget)
+                Spacer(Modifier.height(14.dp))
+                BudgetBar(status, trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
+                Spacer(Modifier.height(6.dp))
+                Row {
+                    Text(
+                        "${status.percent}% of ${MoneyUtils.formatAmountShort(budget, project.currency)} budget",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        if (status.state == BudgetState.OVER) "${MoneyUtils.formatAmountShort(-status.remaining, project.currency)} over"
+                        else "${MoneyUtils.formatAmountShort(status.remaining, project.currency)} left",
+                        style = MaterialTheme.typography.labelMedium.tabular,
+                        color = if (status.state == BudgetState.ON_TRACK) Color.Unspecified else budgetColor(status.state)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth()) {
+                MiniStat("This month", MoneyUtils.formatAmountShort(state.spentThisMonth, project.currency), Modifier.weight(1f))
+                MiniStat("Last 30 days", MoneyUtils.formatAmountShort(state.spentLast30Days, project.currency), Modifier.weight(1f))
+                MiniStat("Expenses", state.expenseCount.toString(), Modifier.weight(0.7f))
+            }
+            if (state.expenseCount > 0) {
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(onClick = onOpenStatistics)
+                        .padding(top = 12.dp, bottom = 2.dp)
+                ) {
+                    Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Statistics & breakdown", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ChevronRight, contentDescription = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
+        Text(value, style = MaterialTheme.typography.titleMedium.tabular, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun ArchivedBanner(onUnarchive: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 8.dp)) {
+            Icon(Icons.Default.Archive, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("This project is archived", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onUnarchive) { Text("Unarchive") }
+        }
+    }
+}
+
+@Composable
+private fun CategoryFilterRow(categories: List<Category>, selected: String?, onSelect: (String?) -> Unit) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        item(key = "all") {
+            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("All") })
+        }
+        items(categories, key = { it.id }) { category ->
+            FilterChip(
+                selected = selected == category.id,
+                onClick = { onSelect(if (selected == category.id) null else category.id) },
+                label = { Text(category.name) },
+                leadingIcon = { CategoryBadge(category.iconIdentifier, category.iconColor, size = 22.dp) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthHeader(header: ExpenseListItem.MonthHeader, currency: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(top = 16.dp, bottom = 4.dp, start = 4.dp, end = 4.dp)
+    ) {
+        Text(header.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(
+            MoneyUtils.formatAmount(header.total, currency),
+            style = MaterialTheme.typography.titleSmall.tabular,
+            color = MaterialTheme.colorScheme.primary
         )
     }
 }
 
 @Composable
-fun ExpenseItemCard(
-    expense: Expense,
-    category: Category?,
-    subcategory: Subcategory?,
-    currencyCode: String,
-    onEditClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val iconVector = IconRegistry.getIcon(category?.iconIdentifier)
-    val color = ColorPalette.parseColor(category?.iconColor)
-
-    val categoryText = buildString {
-        append(category?.name ?: "Category")
-        if (category?.isArchived == true) append(" (Archived)")
-        if (subcategory != null) {
-            append(" · ")
-            append(subcategory.name)
-            if (subcategory.isArchived) append(" (Archived)")
-        }
-    }
-
-    Card(
+private fun DayHeader(header: ExpenseListItem.DayHeader, currency: String, modifier: Modifier = Modifier) {
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onEditClick),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            .padding(top = 12.dp, bottom = 6.dp, start = 4.dp, end = 4.dp)
+    ) {
+        Text(
+            header.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
         )
+        Text(
+            MoneyUtils.formatAmount(header.total, currency),
+            style = MaterialTheme.typography.labelMedium.tabular,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun RowPosition.shape(): RoundedCornerShape {
+    val big = 20.dp
+    val small = 4.dp
+    return when (this) {
+        RowPosition.SINGLE -> RoundedCornerShape(big)
+        RowPosition.FIRST -> RoundedCornerShape(topStart = big, topEnd = big, bottomStart = small, bottomEnd = small)
+        RowPosition.MIDDLE -> RoundedCornerShape(small)
+        RowPosition.LAST -> RoundedCornerShape(topStart = small, topEnd = small, bottomStart = big, bottomEnd = big)
+    }
+}
+
+@Composable
+private fun SwipeableExpenseRow(
+    row: ExpenseListItem.Row,
+    currency: String,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dismissState = rememberSwipeToDismissBoxState()
+    val shape = row.position.shape()
+    Box(modifier.padding(bottom = if (row.position == RowPosition.LAST || row.position == RowPosition.SINGLE) 0.dp else 2.dp)) {
+        SwipeToDismissBox(
+            state = dismissState,
+            enableDismissFromStartToEnd = false,
+            onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onDelete() },
+            backgroundContent = {
+                Box(
+                    contentAlignment = Alignment.CenterEnd,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.errorContainer, shape)
+                        .padding(end = 24.dp)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                }
+            }
+        ) {
+            ExpenseRow(row, currency, shape, onClick)
+        }
+    }
+}
+
+@Composable
+private fun ExpenseRow(
+    row: ExpenseListItem.Row,
+    currency: String,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit
+) {
+    val expense = row.expense
+    val category = row.category
+    val sub = row.subcategory
+    val categoryName = category?.name ?: "Unknown category"
+    val title = expense.note?.takeIf { it.isNotBlank() } ?: sub?.name ?: categoryName
+    val archivedSuffix = if (category?.isArchived == true) " (archived)" else ""
+    val details = buildList {
+        when {
+            // Title is the note: show where it belongs.
+            !expense.note.isNullOrBlank() -> {
+                add(categoryName + archivedSuffix)
+                sub?.let { add(it.name) }
+            }
+            // Title is the subcategory: show its parent.
+            sub != null -> add(categoryName + archivedSuffix)
+            // Title is the category itself: only flag archived.
+            archivedSuffix.isNotEmpty() -> add("Archived category")
+        }
+        expense.payee?.takeIf { it.isNotBlank() }?.let { add(it) }
+    }.joinToString(" · ")
+
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(color.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = iconVector,
-                        contentDescription = category?.name ?: "Category",
-                        tint = color,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+            CategoryBadge(
+                iconIdentifier = sub?.iconIdentifier ?: category?.iconIdentifier,
+                colorHex = sub?.iconColor ?: category?.iconColor,
+                contentDescription = categoryName
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (details.isNotEmpty()) {
                     Text(
-                        text = categoryText,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-
-                    if (!expense.note.isNullOrBlank()) {
-                        Text(
-                            text = expense.note,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                MoneyUtils.formatAmount(expense.amount, currency),
+                style = MaterialTheme.typography.titleMedium.tabular
+            )
+        }
+    }
+}
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = MoneyUtils.formatAmount(expense.amount, currencyCode),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
-                )
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchBarTop(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close search") }
+        },
+        title = {
+            TextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text("Search note, payee, category, amount") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+            )
+        },
+        actions = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
             }
+        }
+    )
+}
+
+@Composable
+private fun DetailMenu(
+    project: Project,
+    onEdit: () -> Unit,
+    onExportJson: () -> Unit,
+    onExportCsv: () -> Unit,
+    onManageCategories: () -> Unit,
+    onArchiveToggle: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More options") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text("Edit project") }, leadingIcon = { Icon(Icons.Default.Edit, null) },
+                onClick = { expanded = false; onEdit() })
+            DropdownMenuItem(text = { Text("Manage categories") }, leadingIcon = { Icon(Icons.Default.Category, null) },
+                onClick = { expanded = false; onManageCategories() })
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text("Export backup") }, leadingIcon = { Icon(Icons.Default.Save, null) },
+                onClick = { expanded = false; onExportJson() })
+            DropdownMenuItem(text = { Text("Export spreadsheet (CSV)") }, leadingIcon = { Icon(Icons.Default.TableChart, null) },
+                onClick = { expanded = false; onExportCsv() })
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(if (project.isArchived) "Unarchive" else "Archive") },
+                leadingIcon = { Icon(if (project.isArchived) Icons.Default.Unarchive else Icons.Default.Archive, null) },
+                onClick = { expanded = false; onArchiveToggle() }
+            )
+            DropdownMenuItem(
+                text = { Text("Delete project", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                onClick = { expanded = false; onDelete() }
+            )
         }
     }
 }

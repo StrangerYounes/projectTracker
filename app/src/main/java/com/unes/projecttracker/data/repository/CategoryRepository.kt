@@ -2,6 +2,7 @@ package com.unes.projecttracker.data.repository
 
 import com.unes.projecttracker.data.local.CategoryDao
 import com.unes.projecttracker.data.local.CategoryEntity
+import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.local.SubcategoryEntity
 import com.unes.projecttracker.data.model.Category
 import com.unes.projecttracker.data.model.Subcategory
@@ -9,9 +10,14 @@ import com.unes.projecttracker.data.model.toDomainModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import java.util.UUID
 
-class CategoryRepository(private val categoryDao: CategoryDao) {
+class CategoryRepository(
+    private val categoryDao: CategoryDao,
+    private val expenseDao: ExpenseDao? = null,
+    private val transactionRunner: suspend (suspend () -> Unit) -> Unit = { block -> block() }
+) {
 
     val categories: Flow<List<Category>> = getCategories(false)
 
@@ -62,7 +68,7 @@ class CategoryRepository(private val categoryDao: CategoryDao) {
             id = id,
             name = trimmedName,
             iconIdentifier = iconIdentifier.ifBlank { "category" },
-            iconColor = iconColor.ifBlank { "#FF6200EE" },
+            iconColor = iconColor.ifBlank { "#FF757575" },
             createdAt = now,
             updatedAt = now,
             isArchived = false
@@ -98,6 +104,20 @@ class CategoryRepository(private val categoryDao: CategoryDao) {
         return Result.success(Unit)
     }
 
+    /**
+     * Moves every expense from [fromId] to [intoId] and archives [fromId]. Subcategories of
+     * the source don't exist under the target, so moved expenses lose their subcategory.
+     */
+    suspend fun mergeCategory(fromId: String, intoId: String) {
+        require(fromId != intoId)
+        val dao = requireNotNull(expenseDao) { "mergeCategory needs an ExpenseDao" }
+        transactionRunner {
+            val now = System.currentTimeMillis()
+            dao.reassignCategory(fromId, intoId, now)
+            categoryDao.updateCategoryArchived(fromId, true, now)
+        }
+    }
+
     suspend fun archiveCategory(id: String) {
         val now = System.currentTimeMillis()
         categoryDao.updateCategoryArchived(id, true, now)
@@ -126,7 +146,7 @@ class CategoryRepository(private val categoryDao: CategoryDao) {
             categoryId = categoryId,
             name = trimmedName,
             iconIdentifier = iconIdentifier.ifBlank { "category" },
-            iconColor = iconColor.ifBlank { "#FF6200EE" },
+            iconColor = iconColor.ifBlank { "#FF757575" },
             createdAt = now,
             updatedAt = now,
             isArchived = false
@@ -146,7 +166,7 @@ class CategoryRepository(private val categoryDao: CategoryDao) {
             return Result.failure(IllegalArgumentException("Subcategory name must be unique"))
         }
 
-        val existingFlow = categoryDao.getSubcategoryById(id).first()
+        val existingFlow = categoryDao.getSubcategoryByIdDirect(id)
         if (existingFlow == null) {
             return Result.failure(IllegalArgumentException("Subcategory not found"))
         }
@@ -170,11 +190,5 @@ class CategoryRepository(private val categoryDao: CategoryDao) {
     suspend fun restoreSubcategory(id: String) {
         val now = System.currentTimeMillis()
         categoryDao.updateSubcategoryArchived(id, false, now)
-    }
-}
-
-private fun <T, R> Flow<T>.map(transform: suspend (T) -> R): Flow<R> = kotlinx.coroutines.flow.flow {
-    collect { value ->
-        emit(transform(value))
     }
 }

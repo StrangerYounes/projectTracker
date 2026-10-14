@@ -15,7 +15,7 @@ import java.util.UUID
         SubcategoryEntity::class,
         ExpenseEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -147,19 +147,39 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v4 is purely additive: new optional project fields (budget, look, archived),
+         * an optional payee on expenses, and an index for date-ordered project queries.
+         * Existing rows are not rewritten.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE `projects` ADD COLUMN `budget` INTEGER")
+                database.execSQL("ALTER TABLE `projects` ADD COLUMN `iconIdentifier` TEXT")
+                database.execSQL("ALTER TABLE `projects` ADD COLUMN `color` TEXT")
+                database.execSQL("ALTER TABLE `projects` ADD COLUMN `isArchived` INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE `expenses` ADD COLUMN `payee` TEXT")
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_expenses_projectId_expenseDate` ON `expenses` (`projectId`, `expenseDate`)"
+                )
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+
         internal fun seedDefaultCategories(database: SupportSQLiteDatabase) {
             val now = System.currentTimeMillis()
             val defaultCategories = listOf(
-                Triple("Materials", "construction", "#FF6200EE"),
-                Triple("Tools", "build", "#FF3700B3"),
-                Triple("Labor", "group", "#FF03DAC5"),
-                Triple("Transportation", "directions_car", "#FF018786"),
-                Triple("Accommodation", "hotel", "#FFB00020"),
-                Triple("Food", "restaurant", "#FFFF5722"),
-                Triple("Utilities", "bolt", "#FFFFEB3B"),
-                Triple("Equipment", "handyman", "#FF4CAF50"),
-                Triple("Services", "room_service", "#FF2196F3"),
-                Triple("Other", "category", "#FF9C27B0")
+                Triple("Materials", "construction", "#FFFB8C00"),
+                Triple("Tools", "build", "#FF546E7A"),
+                Triple("Labor", "engineering", "#FF3949AB"),
+                Triple("Transportation", "directions_car", "#FF00ACC1"),
+                Triple("Accommodation", "hotel", "#FF8E24AA"),
+                Triple("Food", "restaurant", "#FFF4511E"),
+                Triple("Utilities", "bolt", "#FFFFB300"),
+                Triple("Equipment", "handyman", "#FF43A047"),
+                Triple("Services", "room_service", "#FF1E88E5"),
+                Triple("Other", "category", "#FF757575")
             )
 
             for ((name, icon, color) in defaultCategories) {
@@ -187,7 +207,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "project_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

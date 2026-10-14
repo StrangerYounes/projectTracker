@@ -159,4 +159,53 @@ class MigrationTest {
         }
         db.close()
     }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate3To4_keepsDataAndAddsColumns() {
+        helper.createDatabase(TEST_DB, 3).apply {
+            execSQL("INSERT INTO projects (id, name, description, currency, createdAt, updatedAt) VALUES ('p1', 'House', NULL, 'USD', 1, 2)")
+            execSQL("INSERT INTO categories (id, name, iconIdentifier, iconColor, createdAt, updatedAt, isArchived) VALUES ('c1', 'Materials', 'construction', '#FF6200EE', 1, 1, 0)")
+            execSQL("INSERT INTO subcategories (id, categoryId, name, iconIdentifier, iconColor, createdAt, updatedAt, isArchived) VALUES ('s1', 'c1', 'Cement', 'foundation', '#FF795548', 1, 1, 0)")
+            execSQL("INSERT INTO expenses (id, projectId, amount, expenseDate, categoryId, subcategoryId, note, createdAt, updatedAt) VALUES ('e1', 'p1', 12550, 20000, 'c1', 's1', 'Bags', 3, 4)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 4, true, AppDatabase.MIGRATION_3_4)
+
+        db.query("SELECT name, budget, iconIdentifier, color, isArchived, updatedAt FROM projects WHERE id = 'p1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("House", c.getString(0))
+            assertTrue(c.isNull(1))
+            assertTrue(c.isNull(2))
+            assertTrue(c.isNull(3))
+            assertEquals(0, c.getInt(4))
+            assertEquals(2L, c.getLong(5))
+        }
+        db.query("SELECT amount, expenseDate, categoryId, subcategoryId, note, payee, createdAt, updatedAt FROM expenses WHERE id = 'e1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(12550L, c.getLong(0))
+            assertEquals(20000L, c.getLong(1))
+            assertEquals("c1", c.getString(2))
+            assertEquals("s1", c.getString(3))
+            assertEquals("Bags", c.getString(4))
+            assertTrue(c.isNull(5))
+            assertEquals(3L, c.getLong(6))
+            assertEquals(4L, c.getLong(7))
+        }
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrateAllTheWayFrom1() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            execSQL("INSERT INTO projects (id, name, description, currency, createdAt, updatedAt) VALUES ('p1', 'Old', NULL, 'EUR', 1, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(TEST_DB, 4, true, *AppDatabase.ALL_MIGRATIONS)
+        db.query("SELECT currency FROM projects").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("EUR", c.getString(0))
+        }
+    }
 }
