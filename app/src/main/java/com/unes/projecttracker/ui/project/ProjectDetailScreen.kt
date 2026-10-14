@@ -542,20 +542,18 @@ private fun ExpenseRow(
     val category = row.category
     val sub = row.subcategory
     val categoryName = category?.name ?: "Unknown category"
-    val title = expense.note?.takeIf { it.isNotBlank() } ?: sub?.name ?: categoryName
+    val note = expense.note?.takeIf { it.isNotBlank() }
+    // Categories are the meaningful level (e.g. trades); subcategories are often generic.
+    val title = note ?: categoryName
     val archivedSuffix = if (category?.isArchived == true) " (archived)" else ""
     val details = buildList {
         when {
             // Title is the note: show where it belongs.
-            !expense.note.isNullOrBlank() -> {
-                add(categoryName + archivedSuffix)
-                sub?.let { add(it.name) }
-            }
-            // Title is the subcategory: show its parent.
-            sub != null -> add(categoryName + archivedSuffix)
+            note != null -> add(categoryName + archivedSuffix)
             // Title is the category itself: only flag archived.
             archivedSuffix.isNotEmpty() -> add("Archived category")
         }
+        sub?.let { add(it.name) }
         expense.payee?.takeIf { it.isNotBlank() }?.let { add(it) }
     }.joinToString(" · ")
 
