@@ -153,8 +153,8 @@ Additional supporting entities may be introduced if necessary.
 - Expense date is a date-only value (epoch day); createdAt/updatedAt are epoch millis UTC.
 - Project deletion cascades to its expenses. Categories/subcategories are archived, not hard-deleted.
 - Room: exportSchema = true, explicit migrations, no destructive fallback. Use KSP.
-- Schema changes are additive only (new nullable columns or columns with defaults), so
-  existing rows never need rewriting. Current schema: v4.
+- Schema changes are additive only (new nullable columns, columns with defaults, or new tables), so
+  existing rows never need rewriting. Current schema: v5.
 - Inserts use ABORT plus explicit @Upsert. Never REPLACE on `projects`: SQLite implements
   REPLACE as delete + insert, which would cascade-delete the project's expenses.
 
@@ -1128,6 +1128,23 @@ migration is additive), and backups from every earlier version still restore.
 - Settings stored in SharedPreferences (no new dependency).
 - Tests: shared in-memory `FakeDatabase` for JVM tests; instrumented tests cover the
   real SQL and every migration (1→4).
+
+## Phase 9 — Estimates (v2.1)
+
+Status: DONE
+
+Per project, the user can estimate what a category costs as a whole and/or per
+subcategory, then compare with actual spending ("Estimates vs actual" screen).
+
+- Schema v5: new `estimates` table (projectId, categoryId, nullable subcategoryId, amount,
+  createdAt, updatedAt). The id is `projectId/categoryId/subcategoryId-or-*`, so there is one
+  row per line without a UNIQUE index (SQLite treats NULLs as distinct). Cascades with its
+  project, category and subcategory.
+- A category's effective estimate is its own estimate, else the sum of its subcategory
+  estimates. Spending not covered by subcategory estimates is called out on the card.
+- Backup format v3 adds `estimates` (remapped with categories matched by name on restore).
+- Merging categories adds the source's effective estimate to the target's own estimate.
+- Expense rows are titled by category (or note); subcategory and payee go underneath.
 
 ---
 
