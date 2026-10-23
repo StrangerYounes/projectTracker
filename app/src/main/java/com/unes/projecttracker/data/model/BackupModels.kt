@@ -1,6 +1,7 @@
 package com.unes.projecttracker.data.model
 
 import com.unes.projecttracker.data.local.CategoryEntity
+import com.unes.projecttracker.data.local.EstimateEntity
 import com.unes.projecttracker.data.local.ExpenseEntity
 import com.unes.projecttracker.data.local.ProjectEntity
 import com.unes.projecttracker.data.local.SubcategoryEntity
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  *
  * - v1: original format (projects, categories, subcategories, expenses).
  * - v2: adds optional project budget/icon/color/isArchived, expense payee and export metadata.
+ * - v3: adds per-project category/subcategory estimates.
  *
  * Every field added after v1 has a default, so v1 files decode unchanged. A missing
  * formatVersion is treated as v1 (v1 exports omitted it because it equalled the default).
@@ -23,10 +25,11 @@ data class BackupData(
     val projects: List<BackupProject> = emptyList(),
     val categories: List<BackupCategory> = emptyList(),
     val subcategories: List<BackupSubcategory> = emptyList(),
-    val expenses: List<BackupExpense> = emptyList()
+    val expenses: List<BackupExpense> = emptyList(),
+    val estimates: List<BackupEstimate> = emptyList()
 ) {
     companion object {
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
         val SUPPORTED_VERSIONS = 1..CURRENT_VERSION
     }
 }
@@ -80,6 +83,25 @@ data class BackupExpense(
     val createdAt: Long,
     val updatedAt: Long,
     val payee: String? = null
+)
+
+@Serializable
+data class BackupEstimate(
+    val projectId: String,
+    val categoryId: String,
+    val subcategoryId: String? = null,
+    val amount: Long, // minor units of the project's currency
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+fun EstimateEntity.toBackup(): BackupEstimate = BackupEstimate(
+    projectId = projectId,
+    categoryId = categoryId,
+    subcategoryId = subcategoryId,
+    amount = amount,
+    createdAt = createdAt,
+    updatedAt = updatedAt
 )
 
 fun ProjectEntity.toBackup(): BackupProject = BackupProject(

@@ -4,9 +4,12 @@ import com.unes.projecttracker.data.local.CategoryDao
 import com.unes.projecttracker.data.local.CategoryEntity
 import com.unes.projecttracker.data.local.CategorySpendingEntity
 import com.unes.projecttracker.data.local.DailyTotalEntity
+import com.unes.projecttracker.data.local.EstimateDao
+import com.unes.projecttracker.data.local.EstimateEntity
 import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.local.ExpenseEntity
 import com.unes.projecttracker.data.local.ExpenseExportRow
+import com.unes.projecttracker.data.local.LineSpendingEntity
 import com.unes.projecttracker.data.local.PayeeSpendingEntity
 import com.unes.projecttracker.data.local.ProjectDao
 import com.unes.projecttracker.data.local.ProjectEntity
@@ -30,10 +33,16 @@ class FakeDatabase {
     val categories = MutableStateFlow<Map<String, CategoryEntity>>(emptyMap())
     val subcategories = MutableStateFlow<Map<String, SubcategoryEntity>>(emptyMap())
     val expenses = MutableStateFlow<Map<String, ExpenseEntity>>(emptyMap())
+    val estimates = MutableStateFlow<Map<String, EstimateEntity>>(emptyMap())
 
     val projectDao: ProjectDao = FakeProjectDao(this)
     val categoryDao: CategoryDao = FakeCategoryDao(this)
     val expenseDao: ExpenseDao = FakeExpenseDao(this)
+    val estimateDao: EstimateDao = FakeEstimateDao(this)
+
+    fun seedEstimate(projectId: String, categoryId: String, subcategoryId: String? = null, amount: Long, updatedAt: Long = 1L) =
+        EstimateEntity(EstimateEntity.keyFor(projectId, categoryId, subcategoryId), projectId, categoryId, subcategoryId, amount, 1L, updatedAt)
+            .also { estimates.value += (it.id to it) }
 
     fun seedCategory(id: String, name: String, archived: Boolean = false, icon: String = "category", color: String = "#FF757575", updatedAt: Long = 1L) =
         CategoryEntity(id, name, icon, color, 1L, updatedAt, archived).also { categories.value += (id to it) }
@@ -95,6 +104,7 @@ private class FakeProjectDao(private val db: FakeDatabase) : ProjectDao {
     override suspend fun deleteProjectById(id: String) {
         db.projects.value -= id
         db.expenses.value = db.expenses.value.filterValues { it.projectId != id } // ON DELETE CASCADE
+        db.estimates.value = db.estimates.value.filterValues { it.projectId != id }
     }
 }
 
@@ -283,5 +293,44 @@ private class FakeExpenseDao(private val db: FakeDatabase) : ExpenseDao {
                     e.subcategoryId?.let { db.subcategories.value[it]?.name }, e.payee, e.note, e.amount)
             }
             .sortedWith(compareBy<ExpenseExportRow> { it.projectName.lowercase() }.thenBy { it.expenseDate })
+    }
+}
+
+private class FakeEstimateDao(private val db: FakeDatabase) : EstimateDao {
+    private fun checkRefs(e: EstimateEntity) {
+        if (e.projectId !in db.projects.value) fail<Unit>("FOREIGN KEY constraint failed: project")
+        if (e.categoryId !in db.categories.value) fail<Unit>("FOREIGN KEY constraint failed: category")
+        if (e.subcategoryId != null && e.subcategoryId !in db.subcategories.value) fail<Unit>("FOREIGN KEY constraint failed: subcategory")
+    }
+
+    override fun getEstimatesForProject(projectId: String) = db.estimates.map { m -> m.values.filter { it.projectId == projectId } }
+    override suspend fun getEstimatesForProjectDirect(projectId: String) = db.estimates.value.values.filter { it.projectId == projectId }
+    override suspend fun getEstimatesForCategoryDirect(categoryId: String) = db.estimates.value.values.filter { it.categoryId == categoryId }
+    override suspend fun getAllEstimatesDirect() = db.estimates.value.values.toList()
+    override suspend fun getEstimateByIdDirect(id: String) = db.estimates.value[id]
+
+    override suspend fun insertEstimate(estimate: EstimateEntity) {
+        if (estimate.id in db.estimates.value) fail<Unit>("UNIQUE constraint failed: estimates.id")
+        checkRefs(estimate)
+        db.estimates.value += (estimate.id to estimate)
+    }
+
+    override suspend fun updateEstimate(estimate: EstimateEntity) {
+        if (estimate.id !in db.estimates.value) return
+        checkRefs(estimate)
+        db.estimates.value += (estimate.id to estimate)
+    }
+
+    override suspend fun upsertEstimate(estimate: EstimateEntity) {
+        checkRefs(estimate)
+        db.estimates.value += (estimate.id to estimate)
+    }
+
+    override suspend fun deleteEstimateById(id: String) { db.estimates.value -= id }
+
+    override fun getLineSpending(projectId: String) = db.expenses.map { m ->
+        m.values.filter { it.projectId == projectId }
+            .groupBy { it.categoryId to it.subcategoryId }
+            .map { (key, es) -> LineSpendingEntity(key.first, key.second, es.sumOf { it.amount }, es.size) }
     }
 }

@@ -15,7 +15,7 @@ class BackupRepositoryTest {
     private lateinit var source: FakeDatabase
     private lateinit var target: FakeDatabase
 
-    private fun repo(db: FakeDatabase) = BackupRepository(db.projectDao, db.categoryDao, db.expenseDao, clock = { 42L })
+    private fun repo(db: FakeDatabase) = BackupRepository(db.projectDao, db.categoryDao, db.expenseDao, db.estimateDao, clock = { 42L })
 
     @Before
     fun setUp() {
@@ -28,6 +28,8 @@ class BackupRepositoryTest {
             seedExpense("e1", "p1", 12_550, 20_000, "c-mat", "s-cem", note = "Cement", payee = "Ahmad")
             seedExpense("e2", "p1", 99_900, 20_001, "c-old")
             seedExpense("e3", "p2", 1_500, 20_002, "c-mat")
+            seedEstimate("p1", "c-mat", amount = 300_000)
+            seedEstimate("p1", "c-mat", "s-cem", amount = 100_000)
         }
         target = FakeDatabase()
     }
@@ -56,7 +58,7 @@ class BackupRepositoryTest {
     @Test
     fun exportThenRestore_roundTripsEverything() = runTest {
         val json = repo(source).exportAllProjectsJson()
-        assertTrue(json.contains("\"formatVersion\": 2"))
+        assertTrue(json.contains("\"formatVersion\": 3"))
 
         val result = repo(target).importJson(json)
 
@@ -67,6 +69,8 @@ class BackupRepositoryTest {
         assertEquals(500_000L, target.projects.value["p1"]?.budget)
         assertEquals("Ahmad", target.expenses.value["e1"]?.payee)
         assertTrue(target.categories.value["c-old"]!!.isArchived)
+        assertEquals(source.estimates.value, target.estimates.value)
+        assertEquals(2, result.estimatesChanged)
     }
 
     @Test
@@ -111,6 +115,30 @@ class BackupRepositoryTest {
         assertEquals("#FF6200EE", merged.iconColor)
         // Subcategory was created under the merged category.
         assertEquals("seed-mat", target.subcategories.value.getValue("s-cem").categoryId)
+    }
+
+    @Test
+    fun restore_estimatesFollowCategoriesMatchedByName() = runTest {
+        target.seedCategory("seed-mat", "Materials")
+        target.seedSubcategory("seed-cem", "seed-mat", "cement")
+
+        repo(target).importJson(repo(source).exportAllProjectsJson())
+
+        val keys = target.estimates.value.keys
+        assertEquals(setOf("p1/seed-mat/*", "p1/seed-mat/seed-cem"), keys)
+        // Restoring again changes nothing.
+        assertEquals(0, repo(target).importJson(repo(source).exportAllProjectsJson()).estimatesChanged)
+    }
+
+    @Test
+    fun projectExport_includesEstimatesAndTheirCategories() = runTest {
+        source.seedCategory("c-paint", "Painting")
+        source.seedEstimate("p2", "c-paint", amount = 5_000)
+
+        val data = repo(source).parse(repo(source).exportProjectJson("p2"))
+
+        assertEquals(listOf("c-paint"), data.estimates.map { it.categoryId })
+        assertTrue(data.categories.any { it.id == "c-paint" })
     }
 
     @Test
@@ -164,6 +192,11 @@ class BackupRepositoryTest {
     @Test
     fun invalidFiles_areRejectedWithReadableMessages() = runTest {
         assertRejected("not json", "isn't a Project Tracker backup")
+        assertRejected(
+            legacyV1Json.trimEnd().removeSuffix("}") +
+                """, "estimates": [{"projectId": "p1", "categoryId": "nope", "amount": 1, "createdAt": 1, "updatedAt": 1}]}""",
+            "estimate uses a category"
+        )
         assertRejected("""{"formatVersion": 99}""", "newer version")
         assertRejected(legacyV1Json.replace("\"currency\": \"USD\"", "\"currency\": \"XXQ\""), "unknown currency")
         assertRejected(legacyV1Json.replace("\"projectId\": \"p1\"", "\"projectId\": \"nope\""), "project that isn't in the backup")

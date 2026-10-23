@@ -2,6 +2,8 @@ package com.unes.projecttracker.data.repository
 
 import com.unes.projecttracker.data.local.CategoryDao
 import com.unes.projecttracker.data.local.CategoryEntity
+import com.unes.projecttracker.data.local.EstimateDao
+import com.unes.projecttracker.data.local.EstimateEntity
 import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.local.SubcategoryEntity
 import com.unes.projecttracker.data.model.Category
@@ -16,7 +18,8 @@ import java.util.UUID
 class CategoryRepository(
     private val categoryDao: CategoryDao,
     private val expenseDao: ExpenseDao? = null,
-    private val transactionRunner: suspend (suspend () -> Unit) -> Unit = { block -> block() }
+    private val transactionRunner: suspend (suspend () -> Unit) -> Unit = { block -> block() },
+    private val estimateDao: EstimateDao? = null
 ) {
 
     val categories: Flow<List<Category>> = getCategories(false)
@@ -107,6 +110,8 @@ class CategoryRepository(
     /**
      * Moves every expense from [fromId] to [intoId] and archives [fromId]. Subcategories of
      * the source don't exist under the target, so moved expenses lose their subcategory.
+     * Estimates follow the same way: per project, the source's estimate is added to the
+     * target category's own estimate.
      */
     suspend fun mergeCategory(fromId: String, intoId: String) {
         require(fromId != intoId)
@@ -114,7 +119,27 @@ class CategoryRepository(
         transactionRunner {
             val now = System.currentTimeMillis()
             dao.reassignCategory(fromId, intoId, now)
+            estimateDao?.let { foldEstimates(it, fromId, intoId, now) }
             categoryDao.updateCategoryArchived(fromId, true, now)
+        }
+    }
+
+    private suspend fun foldEstimates(dao: EstimateDao, fromId: String, intoId: String, now: Long) {
+        val source = dao.getEstimatesForCategoryDirect(fromId)
+        if (source.isEmpty()) return
+        val target = dao.getEstimatesForCategoryDirect(intoId).groupBy { it.projectId }
+        // A category's estimate is its own one, or else the sum of its subcategory estimates.
+        fun total(rows: List<EstimateEntity>) =
+            rows.firstOrNull { it.subcategoryId == null }?.amount ?: rows.sumOf { it.amount }
+
+        source.groupBy { it.projectId }.forEach { (projectId, rows) ->
+            val targetRows = target[projectId].orEmpty()
+            val amount = total(rows) + if (targetRows.isEmpty()) 0L else total(targetRows)
+            val id = EstimateEntity.keyFor(projectId, intoId, null)
+            val existing = targetRows.firstOrNull { it.subcategoryId == null }
+            if (existing != null) dao.updateEstimate(existing.copy(amount = amount, updatedAt = now))
+            else dao.insertEstimate(EstimateEntity(id, projectId, intoId, null, amount, now, now))
+            rows.forEach { dao.deleteEstimateById(it.id) }
         }
     }
 

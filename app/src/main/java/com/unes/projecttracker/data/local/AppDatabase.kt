@@ -13,9 +13,10 @@ import java.util.UUID
         ProjectEntity::class,
         CategoryEntity::class,
         SubcategoryEntity::class,
-        ExpenseEntity::class
+        ExpenseEntity::class,
+        EstimateEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -23,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
     abstract fun categoryDao(): CategoryDao
     abstract fun expenseDao(): ExpenseDao
+    abstract fun estimateDao(): EstimateDao
 
     companion object {
         @Volatile
@@ -165,7 +167,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /** v5 adds the estimates table (per-project category/subcategory estimates). Additive. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `estimates` (
+                        `id` TEXT NOT NULL,
+                        `projectId` TEXT NOT NULL,
+                        `categoryId` TEXT NOT NULL,
+                        `subcategoryId` TEXT,
+                        `amount` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`subcategoryId`) REFERENCES `subcategories`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_estimates_projectId` ON `estimates` (`projectId`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_estimates_categoryId` ON `estimates` (`categoryId`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_estimates_subcategoryId` ON `estimates` (`subcategoryId`)")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         internal fun seedDefaultCategories(database: SupportSQLiteDatabase) {
             val now = System.currentTimeMillis()

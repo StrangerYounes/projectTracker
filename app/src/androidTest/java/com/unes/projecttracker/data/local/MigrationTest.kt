@@ -202,10 +202,39 @@ class MigrationTest {
             execSQL("INSERT INTO projects (id, name, description, currency, createdAt, updatedAt) VALUES ('p1', 'Old', NULL, 'EUR', 1, 1)")
             close()
         }
-        val db = helper.runMigrationsAndValidate(TEST_DB, 4, true, *AppDatabase.ALL_MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(TEST_DB, 5, true, *AppDatabase.ALL_MIGRATIONS)
         db.query("SELECT currency FROM projects").use { c ->
             assertTrue(c.moveToFirst())
             assertEquals("EUR", c.getString(0))
+        }
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate4To5_keepsDataAndAddsEstimates() {
+        helper.createDatabase(TEST_DB, 4).apply {
+            execSQL("INSERT INTO projects (id, name, description, currency, createdAt, updatedAt, budget, isArchived) VALUES ('p1', 'House', NULL, 'USD', 1, 2, 500000, 0)")
+            execSQL("INSERT INTO categories (id, name, iconIdentifier, iconColor, createdAt, updatedAt, isArchived) VALUES ('c1', 'Materials', 'construction', '#FF6200EE', 1, 1, 0)")
+            execSQL("INSERT INTO subcategories (id, categoryId, name, iconIdentifier, iconColor, createdAt, updatedAt, isArchived) VALUES ('s1', 'c1', 'Cement', 'foundation', '#FF795548', 1, 1, 0)")
+            execSQL("INSERT INTO expenses (id, projectId, amount, expenseDate, categoryId, subcategoryId, note, createdAt, updatedAt, payee) VALUES ('e1', 'p1', 12550, 20000, 'c1', 's1', 'Bags', 3, 4, 'Ahmad')")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 5, true, AppDatabase.MIGRATION_4_5)
+
+        db.query("SELECT amount, payee FROM expenses WHERE id = 'e1'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(12550L, c.getLong(0))
+            assertEquals("Ahmad", c.getString(1))
+        }
+        db.execSQL("INSERT INTO estimates (id, projectId, categoryId, subcategoryId, amount, createdAt, updatedAt) VALUES ('p1/c1/s1', 'p1', 'c1', 's1', 20000, 5, 5)")
+        // Deleting the project removes its estimates.
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("DELETE FROM expenses")
+        db.execSQL("DELETE FROM projects WHERE id = 'p1'")
+        db.query("SELECT COUNT(*) FROM estimates").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
         }
     }
 }

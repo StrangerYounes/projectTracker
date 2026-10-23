@@ -23,6 +23,8 @@ import com.unes.projecttracker.ui.category.CategoriesScreen
 import com.unes.projecttracker.ui.category.CategoriesViewModel
 import com.unes.projecttracker.ui.category.CategoryDetailScreen
 import com.unes.projecttracker.ui.category.CategoryDetailViewModel
+import com.unes.projecttracker.ui.estimates.EstimatesScreen
+import com.unes.projecttracker.ui.estimates.EstimatesViewModel
 import com.unes.projecttracker.ui.home.HomeScreen
 import com.unes.projecttracker.ui.home.HomeViewModel
 import com.unes.projecttracker.ui.project.ProjectDetailScreen
@@ -37,12 +39,14 @@ object Routes {
     const val HOME = "home"
     const val PROJECT = "project/{projectId}?add={add}"
     const val STATS = "stats/{projectId}"
+    const val ESTIMATES = "estimates/{projectId}"
     const val SETTINGS = "settings"
     const val CATEGORIES = "categories"
     const val CATEGORY = "category/{categoryId}"
 
     fun project(id: String, add: Boolean = false) = "project/$id?add=$add"
     fun stats(id: String) = "stats/$id"
+    fun estimates(id: String) = "estimates/$id"
     fun category(id: String) = "category/$id"
 }
 
@@ -113,6 +117,7 @@ fun AppNavigation(
                     }
                 },
                 onOpenStatistics = { navController.navigate(Routes.stats(projectId)) },
+                onOpenEstimates = { navController.navigate(Routes.estimates(projectId)) },
                 onManageCategories = { navController.navigate(Routes.CATEGORIES) }
             )
         }
@@ -123,6 +128,16 @@ fun AppNavigation(
         ) {
             StatisticsScreen(
                 viewModel = viewModel(factory = StatisticsViewModel.Factory),
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Routes.ESTIMATES,
+            arguments = listOf(navArgument(EstimatesViewModel.ARG_PROJECT_ID) { type = NavType.StringType })
+        ) {
+            EstimatesScreen(
+                viewModel = viewModel(factory = EstimatesViewModel.Factory),
                 onBack = { navController.popBackStack() }
             )
         }

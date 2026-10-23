@@ -2,6 +2,8 @@ package com.unes.projecttracker.data.repository
 
 import com.unes.projecttracker.data.local.CategoryDao
 import com.unes.projecttracker.data.local.CategoryEntity
+import com.unes.projecttracker.data.local.EstimateDao
+import com.unes.projecttracker.data.local.EstimateEntity
 import com.unes.projecttracker.data.local.ExpenseDao
 import com.unes.projecttracker.data.local.ExpenseEntity
 import com.unes.projecttracker.data.local.ProjectDao
@@ -18,13 +20,14 @@ data class ImportResult(
     val projectsUpdated: Int,
     val expensesAdded: Int,
     val expensesUpdated: Int,
-    val expensesUnchanged: Int
+    val expensesUnchanged: Int,
+    val estimatesChanged: Int = 0
 ) {
     val projectsCount: Int get() = projectsAdded + projectsUpdated
     val expensesCount: Int get() = expensesAdded + expensesUpdated
 
     fun summary(): String {
-        if (projectsAdded + projectsUpdated + expensesAdded + expensesUpdated == 0) {
+        if (projectsAdded + projectsUpdated + expensesAdded + expensesUpdated + estimatesChanged == 0) {
             return "Everything in this backup is already here"
         }
         val parts = mutableListOf<String>()
@@ -32,6 +35,7 @@ data class ImportResult(
         if (expensesAdded > 0) parts += plural(expensesAdded, "new expense", "new expenses")
         val updated = projectsUpdated + expensesUpdated
         if (updated > 0) parts += "$updated updated"
+        if (estimatesChanged > 0) parts += plural(estimatesChanged, "estimate", "estimates")
         return "Restored " + parts.joinToString(", ")
     }
 
@@ -45,6 +49,7 @@ class BackupRepository(
     private val projectDao: ProjectDao,
     private val categoryDao: CategoryDao,
     private val expenseDao: ExpenseDao,
+    private val estimateDao: EstimateDao? = null,
     private val transactionRunner: suspend (suspend () -> Unit) -> Unit = { block -> block() },
     private val appVersion: String? = null,
     private val clock: () -> Long = System::currentTimeMillis
@@ -63,7 +68,8 @@ class BackupRepository(
             projects = projectDao.getAllProjectsDirect().map { it.toBackup() },
             categories = categoryDao.getAllCategoriesDirect().map { it.toBackup() },
             subcategories = categoryDao.getAllSubcategoriesDirect().map { it.toBackup() },
-            expenses = expenseDao.getAllExpensesDirect().map { it.toBackup() }
+            expenses = expenseDao.getAllExpensesDirect().map { it.toBackup() },
+            estimates = estimateDao?.getAllEstimatesDirect().orEmpty().map { it.toBackup() }
         )
         return json.encodeToString(BackupData.serializer(), backup)
     }
@@ -72,12 +78,13 @@ class BackupRepository(
         val project = projectDao.getProjectByIdDirect(projectId)
             ?: throw IllegalArgumentException("Project not found")
         val expenses = expenseDao.getExpensesForProjectDirect(projectId)
+        val estimates = estimateDao?.getEstimatesForProjectDirect(projectId).orEmpty()
 
-        // Categories used by this project's expenses, with all of their subcategories.
-        val categories = expenses.map { it.categoryId }.distinct()
+        // Categories used by this project's expenses or estimates, with all of their subcategories.
+        val categories = (expenses.map { it.categoryId } + estimates.map { it.categoryId }).distinct()
             .mapNotNull { categoryDao.getCategoryByIdDirect(it) }
         val subcategories = LinkedHashMap<String, SubcategoryEntity>()
-        expenses.mapNotNull { it.subcategoryId }.distinct().forEach { id ->
+        (expenses.mapNotNull { it.subcategoryId } + estimates.mapNotNull { it.subcategoryId }).distinct().forEach { id ->
             categoryDao.getSubcategoryByIdDirect(id)?.let { subcategories[it.id] = it }
         }
         categories.forEach { cat ->
@@ -91,7 +98,8 @@ class BackupRepository(
             projects = listOf(project.toBackup()),
             categories = categories.map { it.toBackup() },
             subcategories = subcategories.values.map { it.toBackup() },
-            expenses = expenses.map { it.toBackup() }
+            expenses = expenses.map { it.toBackup() },
+            estimates = estimates.map { it.toBackup() }
         )
         return json.encodeToString(BackupData.serializer(), backup)
     }
@@ -150,6 +158,15 @@ class BackupRepository(
             }
             if (e.amount < 0) throw BackupFormatException("The backup contains a negative amount.")
         }
+        data.estimates.forEach { e ->
+            if (e.projectId !in projectIds) throw BackupFormatException("An estimate belongs to a project that isn't in the backup.")
+            if (e.categoryId !in categoryIds) throw BackupFormatException("An estimate uses a category that isn't in the backup.")
+            if (e.subcategoryId != null && subcategoryById[e.subcategoryId]?.categoryId != e.categoryId) {
+                throw BackupFormatException("An estimate uses a subcategory that isn't in the backup.")
+            }
+            if (e.amount < 0) throw BackupFormatException("The backup contains a negative estimate.")
+        }
+        requireUnique(data.estimates.map { EstimateEntity.keyFor(it.projectId, it.categoryId, it.subcategoryId) }, "estimates")
     }
 
     /**
@@ -169,6 +186,7 @@ class BackupRepository(
         var expensesAdded = 0
         var expensesUpdated = 0
         var expensesUnchanged = 0
+        var estimatesChanged = 0
 
         transactionRunner {
             // Categories
@@ -282,8 +300,26 @@ class BackupRepository(
                     else -> expensesUnchanged++
                 }
             }
+
+            // Estimates (keyed by project + category + subcategory after remapping)
+            val estimates = estimateDao
+            if (estimates != null) {
+                for (e in data.estimates) {
+                    val categoryId = categoryIdMap.getValue(e.categoryId)
+                    val subcategoryId = e.subcategoryId?.let { subcategoryIdMap[it] }
+                    val id = EstimateEntity.keyFor(e.projectId, categoryId, subcategoryId)
+                    val entity = EstimateEntity(id, e.projectId, categoryId, subcategoryId, e.amount, e.createdAt, e.updatedAt)
+                    val existing = estimates.getEstimateByIdDirect(id)
+                    when {
+                        existing == null -> estimates.insertEstimate(entity)
+                        e.updatedAt > existing.updatedAt -> estimates.updateEstimate(entity)
+                        else -> continue
+                    }
+                    estimatesChanged++
+                }
+            }
         }
 
-        return ImportResult(projectsAdded, projectsUpdated, expensesAdded, expensesUpdated, expensesUnchanged)
+        return ImportResult(projectsAdded, projectsUpdated, expensesAdded, expensesUpdated, expensesUnchanged, estimatesChanged)
     }
 }

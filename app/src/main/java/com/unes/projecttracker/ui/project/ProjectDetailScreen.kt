@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -76,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,6 +105,7 @@ fun ProjectDetailScreen(
     viewModel: ProjectDetailViewModel,
     onBack: () -> Unit,
     onOpenStatistics: () -> Unit,
+    onOpenEstimates: () -> Unit,
     onManageCategories: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -156,6 +159,7 @@ fun ProjectDetailScreen(
                             DetailMenu(
                                 project = project,
                                 onEdit = viewModel::openProjectEditor,
+                                onEstimates = onOpenEstimates,
                                 onExportJson = { jsonLauncher.launch(ExportNames.backupProject(project.name, today)) },
                                 onExportCsv = { csvLauncher.launch(ExportNames.csvProject(project.name, today)) },
                                 onManageCategories = onManageCategories,
@@ -200,7 +204,8 @@ fun ProjectDetailScreen(
                     project = project,
                     listState = listState,
                     viewModel = viewModel,
-                    onOpenStatistics = onOpenStatistics
+                    onOpenStatistics = onOpenStatistics,
+                    onOpenEstimates = onOpenEstimates
                 )
             }
         }
@@ -257,7 +262,8 @@ private fun ExpenseList(
     project: Project,
     listState: androidx.compose.foundation.lazy.LazyListState,
     viewModel: ProjectDetailViewModel,
-    onOpenStatistics: () -> Unit
+    onOpenStatistics: () -> Unit,
+    onOpenEstimates: () -> Unit
 ) {
     LazyColumn(
         state = listState,
@@ -266,7 +272,7 @@ private fun ExpenseList(
     ) {
         if (!state.isSearchActive) {
             item(key = "summary") {
-                SummaryCard(state, project, onOpenStatistics, Modifier.padding(top = 4.dp, bottom = 12.dp))
+                SummaryCard(state, project, onOpenStatistics, onOpenEstimates, Modifier.padding(top = 4.dp, bottom = 12.dp))
             }
             if (project.isArchived) {
                 item(key = "archived") {
@@ -337,6 +343,7 @@ private fun SummaryCard(
     state: ProjectDetailUiState,
     project: Project,
     onOpenStatistics: () -> Unit,
+    onOpenEstimates: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -381,24 +388,31 @@ private fun SummaryCard(
                 MiniStat("Last 30 days", MoneyUtils.formatAmountShort(state.spentLast30Days, project.currency), Modifier.weight(1f))
                 MiniStat("Expenses", state.expenseCount.toString(), Modifier.weight(0.7f))
             }
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
+            Spacer(Modifier.height(4.dp))
             if (state.expenseCount > 0) {
-                Spacer(Modifier.height(8.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(onClick = onOpenStatistics)
-                        .padding(top = 12.dp, bottom = 2.dp)
-                ) {
-                    Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Statistics & breakdown", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    Icon(Icons.Default.ChevronRight, contentDescription = null)
-                }
+                CardLink(Icons.Default.Insights, "Statistics & breakdown", onOpenStatistics)
             }
+            CardLink(Icons.Default.Calculate, "Estimates vs actual", onOpenEstimates)
         }
+    }
+}
+
+@Composable
+private fun CardLink(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp)
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        Icon(Icons.Default.ChevronRight, contentDescription = null)
     }
 }
 
@@ -633,6 +647,7 @@ private fun SearchBarTop(query: String, onQueryChange: (String) -> Unit, onClose
 private fun DetailMenu(
     project: Project,
     onEdit: () -> Unit,
+    onEstimates: () -> Unit,
     onExportJson: () -> Unit,
     onExportCsv: () -> Unit,
     onManageCategories: () -> Unit,
@@ -645,6 +660,8 @@ private fun DetailMenu(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text("Edit project") }, leadingIcon = { Icon(Icons.Default.Edit, null) },
                 onClick = { expanded = false; onEdit() })
+            DropdownMenuItem(text = { Text("Estimates") }, leadingIcon = { Icon(Icons.Default.Calculate, null) },
+                onClick = { expanded = false; onEstimates() })
             DropdownMenuItem(text = { Text("Manage categories") }, leadingIcon = { Icon(Icons.Default.Category, null) },
                 onClick = { expanded = false; onManageCategories() })
             HorizontalDivider()

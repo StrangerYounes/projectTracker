@@ -11,6 +11,7 @@ import com.unes.projecttracker.data.repository.CsvExporter
 import com.unes.projecttracker.data.repository.DataTransfer
 import com.unes.projecttracker.data.repository.DefaultDataTransfer
 import com.unes.projecttracker.data.repository.DocumentIo
+import com.unes.projecttracker.data.repository.EstimateRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
 
@@ -21,11 +22,13 @@ class AppContainer(context: Context) {
 
     val projectRepository = ProjectRepository(database.projectDao())
     val expenseRepository = ExpenseRepository(database.expenseDao())
-    val categoryRepository = CategoryRepository(database.categoryDao(), database.expenseDao(), transaction)
+    val categoryRepository = CategoryRepository(database.categoryDao(), database.expenseDao(), transaction, database.estimateDao())
+    val estimateRepository = EstimateRepository(database.estimateDao(), transaction)
     val backupRepository = BackupRepository(
         projectDao = database.projectDao(),
         categoryDao = database.categoryDao(),
         expenseDao = database.expenseDao(),
+        estimateDao = database.estimateDao(),
         transactionRunner = transaction,
         appVersion = BuildConfig.VERSION_NAME
     )
