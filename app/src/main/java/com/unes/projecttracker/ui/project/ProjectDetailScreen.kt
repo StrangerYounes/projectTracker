@@ -232,7 +232,8 @@ fun ProjectDetailScreen(
             onManageCategories = {
                 viewModel.closeEditor()
                 onManageCategories()
-            }
+            },
+            estimateImpact = state.editorEstimateImpact
         )
     }
 

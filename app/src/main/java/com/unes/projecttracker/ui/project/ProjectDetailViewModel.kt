@@ -7,12 +7,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.unes.projecttracker.data.model.Category
+import com.unes.projecttracker.data.model.EstimateImpact
+import com.unes.projecttracker.data.model.EstimateReport
 import com.unes.projecttracker.data.model.Expense
 import com.unes.projecttracker.data.model.Project
 import com.unes.projecttracker.data.model.Subcategory
 import com.unes.projecttracker.data.preferences.SettingsRepository
 import com.unes.projecttracker.data.repository.CategoryRepository
 import com.unes.projecttracker.data.repository.DataTransfer
+import com.unes.projecttracker.data.repository.EstimateRepository
 import com.unes.projecttracker.data.repository.ExpenseInput
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectInput
@@ -44,7 +47,9 @@ data class ExpenseEditorState(
     val amountError: String? = null,
     val categoryError: String? = null,
     /** Incremented after "Save & add another" so the sheet can refocus the amount. */
-    val savedInSession: Int = 0
+    val savedInSession: Int = 0,
+    /** The saved expense being edited (already counted in spending); null for a new one. */
+    val original: Expense? = null
 ) {
     val isNew: Boolean get() = expenseId == null
 }
@@ -94,9 +99,19 @@ data class ProjectDetailUiState(
     val isEditingProject: Boolean = false,
     val isConfirmingDelete: Boolean = false,
     val message: UiMessage? = null,
-    val projectDeleted: Boolean = false
+    val projectDeleted: Boolean = false,
+    val estimates: EstimateReport = EstimateReport()
 ) {
     val isFiltered: Boolean get() = searchQuery.isNotBlank() || categoryFilter != null
+
+    /** The estimates the expense in the editor counts against, including its current amount. */
+    val editorEstimateImpact: List<EstimateImpact>
+        get() {
+            val e = editor ?: return emptyList()
+            val currency = project?.currency ?: return emptyList()
+            val amount = MoneyUtils.parseAmountToMinorUnits(e.amountText, currency)
+            return estimates.impactOf(e.categoryId, e.subcategoryId, amount, e.original)
+        }
 }
 
 class ProjectDetailViewModel(
@@ -107,7 +122,8 @@ class ProjectDetailViewModel(
     private val categoryRepository: CategoryRepository,
     private val dataTransfer: DataTransfer,
     private val settingsRepository: SettingsRepository?,
-    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val estimateRepository: EstimateRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProjectDetailUiState())
@@ -173,6 +189,12 @@ class ProjectDetailViewModel(
         }
         viewModelScope.launch {
             expenseRepository.getPayees().collect { payees -> _uiState.update { it.copy(payees = payees) } }
+        }
+        estimateRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.getReport(projectId, categoryRepository.getCategories(includeArchived = true))
+                    .collect { report -> _uiState.update { it.copy(estimates = report) } }
+            }
         }
     }
 
@@ -295,7 +317,8 @@ class ProjectDetailViewModel(
                     categoryId = expense.categoryId,
                     subcategoryId = expense.subcategoryId,
                     payee = expense.payee.orEmpty(),
-                    note = expense.note.orEmpty()
+                    note = expense.note.orEmpty(),
+                    original = expense
                 )
             )
         }
@@ -321,7 +344,7 @@ class ProjectDetailViewModel(
     fun onSubcategorySelected(subcategoryId: String?) = updateEditor { it.copy(subcategoryId = subcategoryId) }
 
     /** Turns the open expense into a new, unsaved copy. */
-    fun duplicateExpense() = updateEditor { it.copy(expenseId = null, amountError = null, categoryError = null) }
+    fun duplicateExpense() = updateEditor { it.copy(expenseId = null, original = null, amountError = null, categoryError = null) }
 
     fun saveExpense(addAnother: Boolean = false) {
         val state = _uiState.value
@@ -457,7 +480,8 @@ class ProjectDetailViewModel(
                     expenseRepository = c.expenseRepository,
                     categoryRepository = c.categoryRepository,
                     dataTransfer = c.dataTransfer,
-                    settingsRepository = c.settingsRepository
+                    settingsRepository = c.settingsRepository,
+                    estimateRepository = c.estimateRepository
                 )
             }
         }

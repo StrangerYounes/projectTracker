@@ -2,6 +2,7 @@ package com.unes.projecttracker.ui.stats
 
 import com.unes.projecttracker.data.model.TimeGrouping
 import com.unes.projecttracker.data.repository.CategoryRepository
+import com.unes.projecttracker.data.repository.EstimateRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
 import com.unes.projecttracker.testutil.FakeDatabase
@@ -20,7 +21,8 @@ class StatisticsViewModelTest {
 
     private fun vm() = StatisticsViewModel(
         "p", ProjectRepository(db.projectDao), ExpenseRepository(db.expenseDao),
-        CategoryRepository(db.categoryDao, db.expenseDao), clock = { today }
+        CategoryRepository(db.categoryDao, db.expenseDao), clock = { today },
+        estimateRepository = EstimateRepository(db.estimateDao)
     )
 
     @Before
@@ -90,5 +92,25 @@ class StatisticsViewModelTest {
         val subs = vm.uiState.value.subcategorySpending["a"]
         assertNotNull(subs)
         assertEquals(setOf("A1", "No subcategory"), subs!!.map { it.subcategoryName }.toSet())
+    }
+
+    @Test
+    fun estimates_areAllTimeAndFlagOverEstimateCategories() {
+        db.seedEstimate("p", "a", amount = 4_000) // A spent 30 * 150 = 4,500: over
+        db.seedEstimate("p", "b", amount = 5_000) // B spent 4,500: under
+        val vm = vm()
+        val r = vm.uiState.value.estimates
+        assertEquals(9_000L, r.totalEstimate)
+        assertEquals(9_000L, r.spentOnEstimated)
+        assertEquals(listOf("a"), r.overEstimate.map { it.category.id })
+
+        // Filters don't change the (whole-project) estimates.
+        vm.setPeriod(StatsPeriod.LAST_30)
+        assertEquals(9_000L, vm.uiState.value.estimates.spentOnEstimated)
+    }
+
+    @Test
+    fun estimates_emptyWithoutAny() {
+        assertEquals(false, vm().uiState.value.estimates.hasEstimates)
     }
 }

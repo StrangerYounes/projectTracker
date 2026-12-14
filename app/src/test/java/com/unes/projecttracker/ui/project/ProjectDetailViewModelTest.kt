@@ -1,6 +1,7 @@
 package com.unes.projecttracker.ui.project
 
 import com.unes.projecttracker.data.repository.CategoryRepository
+import com.unes.projecttracker.data.repository.EstimateRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
 import com.unes.projecttracker.testutil.FakeDataTransfer
@@ -30,7 +31,8 @@ class ProjectDetailViewModelTest {
         categoryRepository = CategoryRepository(db.categoryDao, db.expenseDao),
         dataTransfer = FakeDataTransfer(),
         settingsRepository = null,
-        computeDispatcher = main.dispatcher
+        computeDispatcher = main.dispatcher,
+        estimateRepository = EstimateRepository(db.estimateDao)
     )
 
     @Before
@@ -191,5 +193,34 @@ class ProjectDetailViewModelTest {
         vm.confirmDeleteProject()
         assertTrue(vm.uiState.value.projectDeleted)
         assertTrue(db.expenses.value.isEmpty())
+    }
+
+    @Test
+    fun editor_showsEstimateImpactOfTheTypedAmount() {
+        db.seedEstimate("p", "mat", amount = 2_000)
+        db.seedEstimate("p", "mat", "cem", amount = 1_000)
+        val vm = vm()
+
+        vm.openNewExpense()
+        vm.onCategorySelected("mat")
+        vm.onSubcategorySelected("cem")
+        vm.onAmountChanged("5")
+        val impacts = vm.uiState.value.editorEstimateImpact
+        assertEquals(listOf("Cement", "Materials"), impacts.map { it.name })
+        assertEquals(listOf(1_000L, 1_400L), impacts.map { it.spentBefore })
+        assertEquals(listOf(1_500L, 1_900L), impacts.map { it.spentAfter })
+        assertTrue(impacts[0].tipsOver)
+
+        // Editing e1 (10.00 in Cement): its saved amount isn't counted twice.
+        vm.openExpense(vm.rows.first { it.expense.id == "e1" }.expense)
+        assertEquals(listOf(1_000L, 1_400L), vm.uiState.value.editorEstimateImpact.map { it.spentAfter })
+
+        // Duplicating turns it into a new expense that adds on top.
+        vm.duplicateExpense()
+        assertEquals(listOf(2_000L, 2_400L), vm.uiState.value.editorEstimateImpact.map { it.spentAfter })
+
+        // A category without an estimate shows nothing.
+        vm.onCategorySelected("lab")
+        assertTrue(vm.uiState.value.editorEstimateImpact.isEmpty())
     }
 }

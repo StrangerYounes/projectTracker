@@ -1146,6 +1146,21 @@ subcategory, then compare with actual spending ("Estimates vs actual" screen).
 - Merging categories adds the source's effective estimate to the target's own estimate.
 - Expense rows are titled by category (or note); subcategory and payee go underneath.
 
+## Phase 10 — Estimates everywhere (v2.2)
+
+Status: DONE. No schema change (still v5), no backup format change (still v3).
+
+- Expense editor: under the category/subcategory chips, a card shows the subcategory's and the
+  category's estimate with the typed amount included ("Labor estimate 3.4K / 5K", bar, "1.6K left
+  after this expense" or "This expense takes it 400 over the estimate" in the warning/error
+  colour). When editing, the saved amount is taken out first; a duplicate counts as new. The
+  category line is skipped when it would only repeat a single subcategory estimate.
+- Statistics: "Estimates vs actual" card after Budget (all time; hidden while a period or
+  category filter is active, like Budget): total spent vs estimated, categories over their
+  estimate called out, per-category rows with bars, and a link to the Estimates screen.
+- CSV export: two columns appended at the end, `Category estimate` (own, else sum of
+  subcategory estimates) and `Subcategory estimate`, per the expense's project; empty when none.
+
 ---
 
 # 28. Current Development Rule

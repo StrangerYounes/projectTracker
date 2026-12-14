@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -56,8 +58,16 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.ui.graphics.Color
 import com.unes.projecttracker.data.model.Category
+import com.unes.projecttracker.data.model.EstimateImpact
+import com.unes.projecttracker.ui.components.BudgetBar
+import com.unes.projecttracker.ui.components.BudgetState
+import com.unes.projecttracker.ui.components.BudgetStatus
 import com.unes.projecttracker.ui.components.CategoryBadge
+import com.unes.projecttracker.ui.components.budgetColor
+import com.unes.projecttracker.ui.estimates.varianceText
 import com.unes.projecttracker.ui.theme.tabular
 import com.unes.projecttracker.ui.util.AmountExpression
 import com.unes.projecttracker.ui.util.DateUtils
@@ -81,7 +91,8 @@ fun ExpenseEditorSheet(
     onSave: (addAnother: Boolean) -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
-    onManageCategories: () -> Unit
+    onManageCategories: () -> Unit,
+    estimateImpact: List<EstimateImpact> = emptyList()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val amountFocus = remember { FocusRequester() }
@@ -190,6 +201,8 @@ fun ExpenseEditorSheet(
                 }
             }
 
+            if (estimateImpact.isNotEmpty()) EstimateImpactCard(estimateImpact, currency)
+
             PayeeField(value = editor.payee, payees = payees, onChange = onPayeeChanged)
 
             OutlinedTextField(
@@ -231,6 +244,58 @@ fun ExpenseEditorSheet(
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
         ) {
             DatePicker(state = pickerState)
+        }
+    }
+}
+
+/** Where the selected category (and subcategory) stands against its estimate with this expense. */
+@Composable
+private fun EstimateImpactCard(impacts: List<EstimateImpact>, currency: String) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            impacts.forEach { impact ->
+                val status = BudgetStatus(impact.spentAfter, impact.estimate)
+                val highlight = if (status.state == BudgetState.ON_TRACK) Color.Unspecified else budgetColor(status.state)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Calculate,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "${impact.name} estimate",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "${MoneyUtils.formatAmountShort(impact.spentAfter, currency)} / ${MoneyUtils.formatAmountShort(impact.estimate, currency)}",
+                            style = MaterialTheme.typography.labelLarge.tabular,
+                            color = highlight
+                        )
+                    }
+                    BudgetBar(status, modifier = Modifier.height(6.dp))
+                    val diff = impact.spentAfter - impact.estimate
+                    Text(
+                        when {
+                            impact.spentAfter == impact.spentBefore -> varianceText(impact.spentBefore, impact.estimate, currency)
+                            impact.tipsOver -> "This expense takes it ${MoneyUtils.formatAmountShort(diff, currency)} over the estimate"
+                            diff > 0 -> "${MoneyUtils.formatAmountShort(diff, currency)} over the estimate with this expense"
+                            diff == 0L -> "Exactly on estimate with this expense"
+                            else -> "${MoneyUtils.formatAmountShort(-diff, currency)} left after this expense"
+                        },
+                        style = MaterialTheme.typography.bodySmall.tabular,
+                        color = if (status.state == BudgetState.ON_TRACK) MaterialTheme.colorScheme.onSurfaceVariant else highlight
+                    )
+                }
+            }
         }
     }
 }

@@ -54,6 +54,37 @@ data class EstimateReport(
     val unestimatedSpent: Long get() = lines.filter { it.estimate == null }.sumOf { it.spent }
     val totalSpent: Long get() = lines.sumOf { it.spent }
     val hasEstimates: Boolean get() = estimated.isNotEmpty()
+    /** Categories whose spending has gone past their estimate. */
+    val overEstimate: List<CategoryEstimateLine> get() = estimated.filter { it.spent > it.estimate!! }
+
+    /**
+     * What saving an expense of [amount] in [categoryId]/[subcategoryId] does to the estimates it
+     * falls under: the subcategory's (if it has one) first, then the category's. [original] is the
+     * expense being edited, if any: its saved amount is already counted in the spending, so it is
+     * taken out first. Lines without an estimate are left out.
+     */
+    fun impactOf(categoryId: String?, subcategoryId: String?, amount: Long?, original: Expense? = null): List<EstimateImpact> {
+        val line = lines.firstOrNull { it.category.id == categoryId } ?: return emptyList()
+        val added = amount?.coerceAtLeast(0L) ?: 0L
+        val result = mutableListOf<EstimateImpact>()
+
+        val subLine = subcategoryId?.let { id -> line.subcategories.firstOrNull { it.subcategoryId == id } }
+        val subEstimate = subLine?.estimate
+        if (subLine != null && subEstimate != null) {
+            val before = subLine.spent - if (original != null && original.categoryId == categoryId && original.subcategoryId == subcategoryId) original.amount else 0L
+            result += EstimateImpact(subLine.name, isSubcategory = true, estimate = subEstimate, spentBefore = before, spentAfter = before + added)
+        }
+
+        val categoryEstimate = line.estimate
+        // An estimate that is just this one subcategory's estimate would repeat the line above.
+        val repeatsSubcategory = line.ownEstimate == null && subEstimate != null &&
+            line.subcategories.count { it.estimate != null } == 1
+        if (categoryEstimate != null && !repeatsSubcategory) {
+            val before = line.spent - if (original != null && original.categoryId == categoryId) original.amount else 0L
+            result += EstimateImpact(line.category.name, isSubcategory = false, estimate = categoryEstimate, spentBefore = before, spentAfter = before + added)
+        }
+        return result
+    }
 
     companion object {
         /**
@@ -112,4 +143,19 @@ data class EstimateReport(
             return EstimateReport(lines)
         }
     }
+}
+
+/** One estimate an expense being entered counts against, before and after saving it. */
+data class EstimateImpact(
+    val name: String,
+    val isSubcategory: Boolean,
+    val estimate: Long,
+    /** Spent on this line, not counting the expense in the editor. */
+    val spentBefore: Long,
+    /** Spent on this line once the expense in the editor is saved. */
+    val spentAfter: Long
+) {
+    val isOverAfter: Boolean get() = spentAfter > estimate
+    /** This expense is what pushes the line past its estimate. */
+    val tipsOver: Boolean get() = spentBefore <= estimate && spentAfter > estimate
 }

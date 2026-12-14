@@ -216,7 +216,8 @@ interface ExpenseDao {
     @Query(
         """
         SELECT e.expenseDate, p.name AS projectName, p.currency AS currency,
-            c.name AS categoryName, s.name AS subcategoryName, e.payee, e.note, e.amount
+            c.name AS categoryName, s.name AS subcategoryName, e.payee, e.note, e.amount,
+            e.projectId, e.categoryId, e.subcategoryId
         FROM expenses e
         JOIN projects p ON p.id = e.projectId
         LEFT JOIN categories c ON c.id = e.categoryId

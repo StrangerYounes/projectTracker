@@ -61,14 +61,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.unes.projecttracker.data.model.Category
+import com.unes.projecttracker.data.model.CategoryEstimateLine
 import com.unes.projecttracker.data.model.CategorySpending
+import com.unes.projecttracker.data.model.EstimateReport
 import com.unes.projecttracker.data.model.TimeGrouping
+import com.unes.projecttracker.ui.components.BudgetBar
+import com.unes.projecttracker.ui.components.BudgetState
+import com.unes.projecttracker.ui.components.BudgetStatus
 import com.unes.projecttracker.ui.components.CategoryBadge
+import com.unes.projecttracker.ui.components.budgetColor
+import com.unes.projecttracker.ui.estimates.varianceText
 import com.unes.projecttracker.ui.components.EmptyState
 import com.unes.projecttracker.ui.theme.AppTheme
 import com.unes.projecttracker.ui.theme.tabular
@@ -78,7 +86,7 @@ import com.unes.projecttracker.ui.util.MoneyUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatisticsScreen(viewModel: StatisticsViewModel, onBack: () -> Unit) {
+fun StatisticsScreen(viewModel: StatisticsViewModel, onBack: () -> Unit, onOpenEstimates: () -> Unit = {}) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showRangePicker by rememberSaveable { mutableStateOf(false) }
     var showCategorySheet by rememberSaveable { mutableStateOf(false) }
@@ -138,6 +146,10 @@ fun StatisticsScreen(viewModel: StatisticsViewModel, onBack: () -> Unit) {
 
                 state.budget?.let { insight ->
                     if (!state.filter.isFiltered) item(key = "budget") { BudgetSection(insight, currency) }
+                }
+
+                if (!state.filter.isFiltered && state.estimates.hasEstimates) {
+                    item(key = "estimates") { EstimatesSection(state.estimates, currency, onOpenEstimates) }
                 }
 
                 if (state.buckets.size > 1) {
@@ -354,6 +366,82 @@ private fun BudgetSection(insight: BudgetInsight, currency: String) {
             else -> "No recent spending. The budget isn't being used up right now."
         }
         Text(forecast, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun EstimatesSection(report: EstimateReport, currency: String, onOpen: () -> Unit) {
+    StatCard(title = "Estimates vs actual") {
+        val status = BudgetStatus(report.spentOnEstimated, report.totalEstimate)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                "${MoneyUtils.formatAmountShort(report.spentOnEstimated, currency)} of ${MoneyUtils.formatAmountShort(report.totalEstimate, currency)} estimated",
+                style = MaterialTheme.typography.titleSmall.tabular,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                varianceText(report.spentOnEstimated, report.totalEstimate, currency),
+                style = MaterialTheme.typography.labelMedium.tabular,
+                color = if (status.state == BudgetState.ON_TRACK) MaterialTheme.colorScheme.onSurfaceVariant else budgetColor(status.state)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        BudgetBar(status)
+        val over = report.overEstimate
+        val notes = buildList {
+            if (over.isNotEmpty()) {
+                add((if (over.size == 1) "1 category is" else "${over.size} categories are") + " over the estimate" to true)
+            }
+            if (report.unestimatedSpent > 0) {
+                add("${MoneyUtils.formatAmountShort(report.unestimatedSpent, currency)} spent in categories without an estimate" to false)
+            }
+        }
+        if (notes.isNotEmpty()) Spacer(Modifier.height(8.dp))
+        notes.forEach { (text, isWarning) ->
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        report.estimated.forEach { EstimateRow(it, currency) }
+        TextButton(onClick = onOpen, modifier = Modifier.align(Alignment.End)) { Text("Open estimates") }
+    }
+}
+
+@Composable
+private fun EstimateRow(line: CategoryEstimateLine, currency: String) {
+    val estimate = line.estimate ?: return
+    val status = BudgetStatus(line.spent, estimate)
+    val highlight = if (status.state == BudgetState.ON_TRACK) Color.Unspecified else budgetColor(status.state)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
+        CategoryBadge(line.category.iconIdentifier, line.category.iconColor, size = 36.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    line.category.name + if (line.category.isArchived) " (archived)" else "",
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${MoneyUtils.formatAmountShort(line.spent, currency)} / ${MoneyUtils.formatAmountShort(estimate, currency)}",
+                    style = MaterialTheme.typography.bodyMedium.tabular,
+                    color = highlight
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            BudgetBar(status, modifier = Modifier.height(6.dp))
+            Text(
+                varianceText(line.spent, estimate, currency),
+                style = MaterialTheme.typography.labelMedium.tabular,
+                color = if (status.state == BudgetState.ON_TRACK) MaterialTheme.colorScheme.onSurfaceVariant else highlight,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
     }
 }
 

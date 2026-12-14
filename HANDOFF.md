@@ -2,10 +2,10 @@
 
 Read this first when resuming work (after a context compaction or in a new session).
 Product spec and per-phase history: `DEVELOPMENT_PLAN.md` (see "Data conventions",
-Phase 8 and Phase 9). This file is the working memory: what exists, how to work on it,
+Phase 8 to Phase 10). This file is the working memory: what exists, how to work on it,
 and what to watch out for.
 
-Last updated: 2026-10-23 · app v2.1 (versionCode 3) · DB schema v5 · backup format v3.
+Last updated: 2026-12-14 · app v2.2 (versionCode 4) · DB schema v5 · backup format v3.
 
 ## The user and the app
 
@@ -16,8 +16,8 @@ Last updated: 2026-10-23 · app v2.1 (versionCode 3) · DB schema v5 · backup f
   category, and why estimates exist per category and per subcategory.
 - Non-negotiable: **the database must stay backward compatible** and old backups must
   keep restoring. Migrations are additive; never destructive fallback.
-- Commits go straight to `master`, one commit per piece of work. No remote push has been
-  requested for this repo.
+- Commits go straight to `master`, one commit per piece of work, pushed to `origin`
+  (github.com/StrangerYounes/projectTracker). No Co-Authored-By trailer.
 - Global preferences (in `~/.claude/CLAUDE.md`): end every working reply with the elapsed
   time line ("This response: … · Total: …"); public contact email is hello@younes.app;
   never put moujahed97@gmail.com anywhere public.
@@ -36,9 +36,11 @@ Manual DI: `AppContainer` built by `ProjectTrackerApp`; ViewModels use
 - `data/local/` — entities, DAOs, `AppDatabase` (migrations 1→2→3→4→5, `ALL_MIGRATIONS`).
   `EstimateEntity`/`EstimateDao` (v5). Stats POJOs in `ProjectStatisticsEntity.kt`.
 - `data/model/` — domain models; `BackupModels.kt` (format v3); `ProjectStatistics.kt`
-  (buckets, cumulative); `Estimates.kt` (`EstimateReport.build` joins estimates + spending).
+  (buckets, cumulative); `Estimates.kt` (`EstimateReport.build` joins estimates + spending; `impactOf` for the
+  expense editor; `overEstimate`).
 - `data/repository/` — Project/Expense/Category/Estimate/Backup repositories,
-  `CsvExporter`, `DocumentIo`, `DataTransfer` (user-facing export/restore messages).
+  `CsvExporter`, `DocumentIo`, `DataTransfer` (user-facing export/restore messages). `CsvExporter.EstimateLookup` fills
+  the two estimate columns (appended last; never reorder CSV columns).
 - `data/preferences/SettingsRepository` — theme, dynamic color, last project, last backup.
 - `ui/` — `home`, `project` (detail screen, expense editor sheet, project editor sheet),
   `stats`, `estimates` (screen, editor sheet, VM), `category`, `settings`, `navigation`
@@ -67,7 +69,7 @@ Manual DI: `AppContainer` built by `ProjectTrackerApp`; ViewModels use
 
 ## Testing
 
-- JVM: `./gradlew testDebugUnitTest` (70 tests). `testutil/FakeDatabase` mirrors the DAOs
+- JVM: `./gradlew testDebugUnitTest` (78 tests). `testutil/FakeDatabase` mirrors the DAOs
   in memory, including FK checks and cascades. Keep it in sync with every DAO change.
 - Instrumented (real SQL and migrations): `ANDROID_SERIAL=<device> ./gradlew connectedDebugAndroidTest`
   (18 tests). Note: this uninstalls the app from that device afterwards.
@@ -110,10 +112,29 @@ Manual DI: `AppContainer` built by `ProjectTrackerApp`; ViewModels use
 - `898d3b2` v2.1 estimates (schema v5, backup v3, Estimates screen). Installed on the
   phone on 2026-10-23; migration 4→5 verified (38 expenses, sum 3015100 minor units kept).
   Pre-upgrade copy of the phone DB: `~/Documents/Dev/projectTracker/local/projectTracker-phone-backup-2026-10-23/`.
+- v2.2 estimates everywhere (Phase 10): editor estimate card, Statistics "Estimates vs actual"
+  card, CSV estimate columns. No schema or backup change.
 
 ## Open items / ideas not done
 
-- Possible follow-ups (not requested): show the estimate for the selected category in the
-  expense editor; an estimates section in Statistics; include estimates in CSV export.
+- Done in v2.2 (see Phase 10): estimate in the expense editor, estimates in Statistics,
+  estimate columns in the CSV export. Not yet installed on the phone (see status below).
 - The owner once sent a question about a friend's Excel sheet here by mistake and asked
   to forget it. It is unrelated to this app; don't act on it.
+
+## Status 2026-12-14 — v2.2 built, not installed
+
+- v2.2 (versionCode 4) committed and pushed. 78 JVM tests pass. No Room schema change (still
+  v5), so the install needs no migration; backups unchanged (v3).
+- APK: `~/Documents/Dev/projectTracker/app/build/outputs/apk/debug/app-debug.apk`
+  (debug-signed, same key as the installed v2.1, so it upgrades in place and keeps data).
+- Not tried on a device or emulator (none was running): check the three screens by hand
+  after installing: Statistics with an estimated project, the expense editor with an
+  estimated category (new, edit, duplicate), and a CSV export opened in a spreadsheet.
+- Install steps (owner's Samsung, `R5CT12KQWZZ`, USB debugging on):
+  1. `adb devices` lists the phone.
+  2. Back up the DB first: `mkdir -p ~/Documents/Dev/projectTracker/local/projectTracker-phone-backup-2026-12-14 &&
+     for f in project_tracker.db project_tracker.db-wal project_tracker.db-shm; do adb -s R5CT12KQWZZ exec-out run-as com.unes.projecttracker cat databases/$f > ~/Documents/Dev/projectTracker/local/projectTracker-phone-backup-2026-12-14/$f; done`
+     (or export a backup from Settings in the app).
+  3. `adb -s R5CT12KQWZZ install -r ~/Documents/Dev/projectTracker/app/build/outputs/apk/debug/app-debug.apk`
+  4. Open the app and check the expense count and totals are unchanged.

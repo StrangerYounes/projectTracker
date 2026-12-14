@@ -32,7 +32,7 @@ class AppContainer(context: Context) {
         transactionRunner = transaction,
         appVersion = BuildConfig.VERSION_NAME
     )
-    val csvExporter = CsvExporter(database.expenseDao())
+    val csvExporter = CsvExporter(database.expenseDao(), database.estimateDao())
     val settingsRepository = SettingsRepository(context)
     val documentIo = DocumentIo(context.contentResolver)
     val dataTransfer: DataTransfer = DefaultDataTransfer(backupRepository, csvExporter, documentIo, settingsRepository)

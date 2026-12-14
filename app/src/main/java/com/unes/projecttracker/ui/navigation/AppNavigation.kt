@@ -125,10 +125,12 @@ fun AppNavigation(
         composable(
             route = Routes.STATS,
             arguments = listOf(navArgument(StatisticsViewModel.ARG_PROJECT_ID) { type = NavType.StringType })
-        ) {
+        ) { entry ->
+            val projectId = entry.arguments?.getString(StatisticsViewModel.ARG_PROJECT_ID).orEmpty()
             StatisticsScreen(
                 viewModel = viewModel(factory = StatisticsViewModel.Factory),
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenEstimates = { navController.navigate(Routes.estimates(projectId)) { launchSingleTop = true } }
             )
         }
 

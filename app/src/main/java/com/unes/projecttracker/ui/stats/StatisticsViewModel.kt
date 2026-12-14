@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.unes.projecttracker.data.model.Category
 import com.unes.projecttracker.data.model.CategorySpending
 import com.unes.projecttracker.data.model.DailyTotal
+import com.unes.projecttracker.data.model.EstimateReport
 import com.unes.projecttracker.data.model.Expense
 import com.unes.projecttracker.data.model.PayeeSpending
 import com.unes.projecttracker.data.model.Project
@@ -18,6 +19,7 @@ import com.unes.projecttracker.data.model.StatisticsFilterState
 import com.unes.projecttracker.data.model.SubcategorySpending
 import com.unes.projecttracker.data.model.TimeGrouping
 import com.unes.projecttracker.data.repository.CategoryRepository
+import com.unes.projecttracker.data.repository.EstimateRepository
 import com.unes.projecttracker.data.repository.ExpenseRepository
 import com.unes.projecttracker.data.repository.ProjectRepository
 import com.unes.projecttracker.ui.container
@@ -71,7 +73,9 @@ data class StatisticsUiState(
     val topPayees: List<PayeeSpending> = emptyList(),
     val largestExpenses: List<Expense> = emptyList(),
     val categories: List<Category> = emptyList(),
-    val budget: BudgetInsight? = null
+    val budget: BudgetInsight? = null,
+    /** Estimates vs actual, all time and ignoring filters (estimates are for the whole project). */
+    val estimates: EstimateReport = EstimateReport()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -80,7 +84,8 @@ class StatisticsViewModel(
     private val projectRepository: ProjectRepository,
     private val expenseRepository: ExpenseRepository,
     private val categoryRepository: CategoryRepository,
-    private val clock: () -> Long = { DateUtils.todayEpochDay() }
+    private val clock: () -> Long = { DateUtils.todayEpochDay() },
+    private val estimateRepository: EstimateRepository? = null
 ) : ViewModel() {
 
     private val period = MutableStateFlow(StatsPeriod.ALL)
@@ -112,6 +117,13 @@ class StatisticsViewModel(
             combine(projectRepository.getProject(projectId), expenseRepository.getDailyTotals(projectId)) { project, daily ->
                 budgetInsight(project, daily)
             }.collect { insight -> _uiState.update { it.copy(budget = insight) } }
+        }
+
+        estimateRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.getReport(projectId, categoryRepository.getCategories(includeArchived = true))
+                    .collect { report -> _uiState.update { it.copy(estimates = report) } }
+            }
         }
 
         viewModelScope.launch {
@@ -227,7 +239,8 @@ class StatisticsViewModel(
                     projectId = checkNotNull(createSavedStateHandle().get<String>(ARG_PROJECT_ID)),
                     projectRepository = c.projectRepository,
                     expenseRepository = c.expenseRepository,
-                    categoryRepository = c.categoryRepository
+                    categoryRepository = c.categoryRepository,
+                    estimateRepository = c.estimateRepository
                 )
             }
         }

@@ -63,5 +63,9 @@ data class ExpenseExportRow(
     val subcategoryName: String?,
     val payee: String?,
     val note: String?,
-    val amount: Long
+    val amount: Long,
+    // Ids, so the export can look up the estimates the expense falls under.
+    val projectId: String = "",
+    val categoryId: String? = null,
+    val subcategoryId: String? = null
 )

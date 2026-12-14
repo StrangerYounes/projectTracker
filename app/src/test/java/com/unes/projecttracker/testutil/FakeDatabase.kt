@@ -290,7 +290,8 @@ private class FakeExpenseDao(private val db: FakeDatabase) : ExpenseDao {
             .mapNotNull { e ->
                 val p = projects[e.projectId] ?: return@mapNotNull null
                 ExpenseExportRow(e.expenseDate, p.name, p.currency, db.categories.value[e.categoryId]?.name,
-                    e.subcategoryId?.let { db.subcategories.value[it]?.name }, e.payee, e.note, e.amount)
+                    e.subcategoryId?.let { db.subcategories.value[it]?.name }, e.payee, e.note, e.amount,
+                    e.projectId, e.categoryId, e.subcategoryId)
             }
             .sortedWith(compareBy<ExpenseExportRow> { it.projectName.lowercase() }.thenBy { it.expenseDate })
     }
