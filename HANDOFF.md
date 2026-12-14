@@ -128,6 +128,10 @@ Manual DI: `AppContainer` built by `ProjectTrackerApp`; ViewModels use
   v5), so the install needs no migration; backups unchanged (v3).
 - APK: `~/Documents/Dev/projectTracker/app/build/outputs/apk/debug/app-debug.apk`
   (debug-signed, same key as the installed v2.1, so it upgrades in place and keeps data).
+- Emulator check done (Medium_Phone, light + dark): editor estimate card (under/over, edit not
+  double counted), Statistics card + hidden under a filter, "Open estimates" link, CSV's last two
+  columns all correct. Fixed: editor card was invisible (same colour as the sheet), Statistics
+  headline wrapped mid-sentence, filter chip said "1 categories". Screenshots: `docs/screenshots/v2.2/`.
 - Not tried on a device or emulator (none was running): check the three screens by hand
   after installing: Statistics with an estimated project, the expense editor with an
   estimated category (new, edit, duplicate), and a CSV export opened in a spreadsheet.

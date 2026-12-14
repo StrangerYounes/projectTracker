@@ -269,7 +269,7 @@ private fun FilterRow(
             FilterChip(
                 selected = selectedCategoryCount > 0,
                 onClick = onCategories,
-                label = { Text(if (selectedCategoryCount == 0) "All categories" else "$selectedCategoryCount categories") },
+                label = { Text(if (selectedCategoryCount == 0) "All categories" else if (selectedCategoryCount == 1) "1 category" else "$selectedCategoryCount categories") },
                 leadingIcon = { Icon(Icons.Default.FilterList, null, Modifier.size(18.dp)) }
             )
         }
@@ -373,20 +373,19 @@ private fun BudgetSection(insight: BudgetInsight, currency: String) {
 private fun EstimatesSection(report: EstimateReport, currency: String, onOpen: () -> Unit) {
     StatCard(title = "Estimates vs actual") {
         val status = BudgetStatus(report.spentOnEstimated, report.totalEstimate)
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                "${MoneyUtils.formatAmountShort(report.spentOnEstimated, currency)} of ${MoneyUtils.formatAmountShort(report.totalEstimate, currency)} estimated",
-                style = MaterialTheme.typography.titleSmall.tabular,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                varianceText(report.spentOnEstimated, report.totalEstimate, currency),
-                style = MaterialTheme.typography.labelMedium.tabular,
-                color = if (status.state == BudgetState.ON_TRACK) MaterialTheme.colorScheme.onSurfaceVariant else budgetColor(status.state)
-            )
-        }
+        // Headline and variance on separate lines: side by side, large amounts wrapped mid-sentence.
+        Text(
+            "${MoneyUtils.formatAmountShort(report.spentOnEstimated, currency)} of ${MoneyUtils.formatAmountShort(report.totalEstimate, currency)} estimated",
+            style = MaterialTheme.typography.titleSmall.tabular
+        )
         Spacer(Modifier.height(8.dp))
         BudgetBar(status)
+        Text(
+            varianceText(report.spentOnEstimated, report.totalEstimate, currency),
+            style = MaterialTheme.typography.labelMedium.tabular,
+            color = if (status.state == BudgetState.ON_TRACK) MaterialTheme.colorScheme.onSurfaceVariant else budgetColor(status.state),
+            modifier = Modifier.padding(top = 4.dp)
+        )
         val over = report.overEstimate
         val notes = buildList {
             if (over.isNotEmpty()) {

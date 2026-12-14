@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.ui.graphics.Color
@@ -253,7 +254,8 @@ fun ExpenseEditorSheet(
 private fun EstimateImpactCard(impacts: List<EstimateImpact>, currency: String) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        // The sheet itself is surfaceContainerLow: one step up so the card stands out.
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -273,6 +275,7 @@ private fun EstimateImpactCard(impacts: List<EstimateImpact>, currency: String) 
                             "${impact.name} estimate",
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
