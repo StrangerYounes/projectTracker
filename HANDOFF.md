@@ -93,7 +93,7 @@ Manual DI: `AppContainer` built by `ProjectTrackerApp`; ViewModels use
 - **The owner's phone**: Samsung, adb serial `R5CT12KQWZZ`. Install with
   `adb -s R5CT12KQWZZ install -r app/build/outputs/apk/debug/app-debug.apk` (keeps data;
   debug-signed, same key as before). A copy of the phone's v3 database from before the
-  v2.0 upgrade is kept at `~/Documents/Dev/projectTracker-phone-backup-2026-10-14/`
+  v2.0 upgrade is kept at `~/Documents/Dev/projectTracker/local/projectTracker-phone-backup-2026-10-14/`
   (and the v4 one from before v2.1 in `…-2026-10-23/`). Before each install, copy the
   DB off the phone: `adb exec-out run-as com.unes.projecttracker cat databases/<file>`.
   If adb doesn't list the phone while `lsusb` shows "Samsung … MTP mode", USB debugging
@@ -109,7 +109,7 @@ Manual DI: `AppContainer` built by `ProjectTrackerApp`; ViewModels use
 - `ef2268d` expense rows titled by category; subcategory · payee underneath.
 - `898d3b2` v2.1 estimates (schema v5, backup v3, Estimates screen). Installed on the
   phone on 2026-10-23; migration 4→5 verified (38 expenses, sum 3015100 minor units kept).
-  Pre-upgrade copy of the phone DB: `~/Documents/Dev/projectTracker-phone-backup-2026-10-23/`.
+  Pre-upgrade copy of the phone DB: `~/Documents/Dev/projectTracker/local/projectTracker-phone-backup-2026-10-23/`.
 
 ## Open items / ideas not done
 
